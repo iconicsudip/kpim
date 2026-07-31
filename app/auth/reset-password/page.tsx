@@ -37,12 +37,14 @@ function ResetPasswordForm() {
       setFormError("This reset link is invalid or has expired. Please request a new one.");
       return;
     }
-    const { error } = await authClient.resetPassword({ newPassword: values.password, token });
-    if (error) {
-      setFormError(error.message ?? "This reset link is invalid or has expired. Please request a new one.");
-      return;
+    try {
+      await authClient.resetPassword({ token, password: values.password });
+      router.push("/auth/sign-in");
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "This reset link is invalid or has expired. Please request a new one.",
+      );
     }
-    router.push("/auth/sign-in");
   }
 
   return (

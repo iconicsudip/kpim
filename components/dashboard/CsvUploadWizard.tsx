@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sheet, Zap } from "lucide-react";
 import { CsvUploadDropzone } from "./CsvUploadDropzone";
 import { CsvPreviewTable } from "./CsvPreviewTable";
 import { ColumnMappingForm } from "./ColumnMappingForm";
@@ -11,16 +11,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { parseCsvText } from "@/lib/csv/parse";
 import { detectColumnTypes, suggestColumnMapping } from "@/lib/csv/detect";
 import { MAX_CSV_BYTES } from "@/lib/csv/types";
 import type { ColumnDetectionResult, ColumnMapping, ParsedCsv } from "@/lib/csv/types";
+import { cn } from "@/lib/utils";
 
 type Step = "select" | "map";
+type Source = "file" | "google_sheets";
 
 export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?: string } = {}) {
   const router = useRouter();
   const [step, setStep] = useState<Step>("select");
+  const [source, setSource] = useState<Source>("file");
+  const [sheetUrl, setSheetUrl] = useState("");
+  const [importingSheet, setImportingSheet] = useState(false);
   const [csvText, setCsvText] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedCsv | null>(null);
   const [detections, setDetections] = useState<ColumnDetectionResult[]>([]);
@@ -28,6 +35,18 @@ export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?:
   const [dashboardName, setDashboardName] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
+  function processCsvText(text: string, suggestedName: string) {
+    const result = parseCsvText(text);
+    const detected = detectColumnTypes(result.rows, result.columns);
+    setCsvText(text);
+    setParsed(result);
+    setDetections(detected);
+    setMapping(suggestColumnMapping(detected));
+    setDashboardName(suggestedName);
+    setStep("map");
+  }
 
   async function handleFile(selected: File) {
     setParseError(null);
@@ -39,19 +58,31 @@ export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?:
       setParseError("That file is larger than the 10MB limit.");
       return;
     }
-
     try {
       const text = await selected.text();
-      const result = parseCsvText(text);
-      const detected = detectColumnTypes(result.rows, result.columns);
-      setCsvText(text);
-      setParsed(result);
-      setDetections(detected);
-      setMapping(suggestColumnMapping(detected));
-      setDashboardName(selected.name.replace(/\.csv$/i, ""));
-      setStep("map");
+      processCsvText(text, selected.name.replace(/\.csv$/i, ""));
     } catch (err) {
       setParseError(err instanceof Error ? err.message : "Could not read that file.");
+    }
+  }
+
+  async function handleImportSheet() {
+    if (!sheetUrl.trim()) return;
+    setParseError(null);
+    setImportingSheet(true);
+    try {
+      const res = await fetch("/api/csv/from-google-sheet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: sheetUrl.trim() }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Could not import that sheet.");
+      processCsvText(body.csvText, "Google Sheet");
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : "Could not import that sheet.");
+    } finally {
+      setImportingSheet(false);
     }
   }
 
@@ -77,7 +108,7 @@ export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?:
       const commitRes = await fetch("/api/csv/commit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dashboardId, csvText, columnMapping: mapping }),
+        body: JSON.stringify({ dashboardId, csvText, columnMapping: mapping, sourceType: source }),
       });
       const commitBody = await commitRes.json();
       if (!commitRes.ok) throw new Error(commitBody.error ?? "Could not process that file.");
@@ -91,26 +122,90 @@ export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?:
         router.push(`/dashboard/${dashboardId}`);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong.");
+      if (err instanceof Error && (err.message.includes("free trial") || err.message.includes("trial") || err.message.includes("Upgrade to Pro"))) {
+        setShowUpgradeModal(true);
+      } else {
+        toast.error(err instanceof Error ? err.message : "Something went wrong.");
+      }
       setSubmitting(false);
     }
   }
 
   if (step === "select" || !parsed) {
     return (
-      <div className="space-y-4">
-        <CsvUploadDropzone onFile={handleFile} />
+      <>
+        <div className="space-y-4">
+        <div className="inline-flex rounded-lg border p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSource("file");
+              setParseError(null);
+            }}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              source === "file" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Upload file
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSource("google_sheets");
+              setParseError(null);
+            }}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              source === "google_sheets"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Google Sheet link
+          </button>
+        </div>
+
+        {source === "file" ? (
+          <CsvUploadDropzone onFile={handleFile} />
+        ) : (
+          <div className="space-y-3 rounded-lg border p-6">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Sheet className="size-4 text-muted-foreground" />
+              Import from Google Sheets
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Paste the link to a sheet shared as &quot;Anyone with the link can view.&quot; This imports a one-time
+              snapshot - live auto-sync is coming in a later release.
+            </p>
+            <div className="flex gap-2">
+              <Input
+                value={sheetUrl}
+                onChange={(e) => setSheetUrl(e.target.value)}
+                placeholder="https://docs.google.com/spreadsheets/d/..."
+              />
+              <Button onClick={handleImportSheet} disabled={importingSheet || !sheetUrl.trim()}>
+                {importingSheet && <Loader2 className="size-4 animate-spin" />}
+                Import
+              </Button>
+            </div>
+          </div>
+        )}
+
         {parseError && (
           <Alert variant="destructive">
             <AlertDescription>{parseError}</AlertDescription>
           </Alert>
         )}
       </div>
-    );
-  }
+      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal} />
+    </>
+  );
+}
 
   return (
-    <div className="space-y-6">
+    <>
+      <div className="space-y-6">
       {!existingDashboardId && (
         <div className="space-y-2">
           <Label htmlFor="dashboard-name">Dashboard name</Label>
@@ -160,6 +255,52 @@ export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?:
               : "Create dashboard"}
         </Button>
       </div>
-    </div>
+      </div>
+      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal} />
+    </>
+  );
+}
+
+function UpgradeModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-card border-border max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-white">
+            <Zap className="size-4.5 text-amber-400 fill-amber-400/20" />
+            Upgrade to Pro
+          </DialogTitle>
+          <DialogDescription className="text-muted-foreground text-xs">
+            Your free trial includes 1 dashboard. Upgrade to Pro to create unlimited dashboards, unlock AI summaries, and integrate live data.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 pt-3">
+          <ul className="space-y-2 text-xs">
+            <li className="flex items-center gap-2 text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              Unlimited CSV dashboards
+            </li>
+            <li className="flex items-center gap-2 text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              AI-generated insight summaries
+            </li>
+            <li className="flex items-center gap-2 text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              Shareable read-only dashboard links
+            </li>
+            <li className="flex items-center gap-2 text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              Unlimited chart customization
+            </li>
+          </ul>
+          <div className="pt-2 flex justify-end gap-2">
+            <Button variant="ghost" size="sm" className="text-xs text-white hover:bg-muted/50" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <UpgradeButton label="Upgrade to Pro - ₹1499/mo" />
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

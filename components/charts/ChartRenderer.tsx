@@ -15,11 +15,33 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
+import { TrendingUp, Layers, Hash } from "lucide-react";
 import { useChartColors } from "./chart-theme";
+import { cn } from "@/lib/utils";
 import type { ChartData } from "@/lib/charts/types";
 
+// Purely cosmetic classification from the label text - buildDefaultCharts()
+// in lib/charts/defaults.ts always titles its cards "Total {col}" /
+// "Average {col}" / "Row count", so this covers every auto-generated card;
+// custom cards fall back to a generic "Custom Metric" caption.
+export function numberCardPresentation(label: string) {
+  if (label.startsWith("Total")) {
+    return { Icon: TrendingUp, caption: "Aggregated Sum", captionClass: "text-emerald-600 dark:text-emerald-400" };
+  }
+  if (label.startsWith("Average")) {
+    return { Icon: Hash, caption: "Derived Metric", captionClass: "text-primary" };
+  }
+  if (label === "Row count") {
+    return { Icon: Layers, caption: "Volume Metric", captionClass: "text-muted-foreground" };
+  }
+  return { Icon: Hash, caption: "Custom Metric", captionClass: "text-muted-foreground" };
+}
+
+// Fixed locale, not `undefined` - the browser's locale and the Node server's
+// default locale can differ (e.g. "69.4B" vs "69.4bn"), which previously
+// caused an SSR/CSR hydration mismatch on this exact text.
 function formatCompactNumber(value: number): string {
-  return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 }
 
 function formatTooltipValue(value: number | string | readonly (number | string)[] | undefined): string {
@@ -39,12 +61,14 @@ export function ChartRenderer({ data }: { data: ChartData }) {
   const { categorical, sequential, chrome } = useChartColors();
 
   if (data.kind === "number_card") {
+    const { caption, captionClass } = numberCardPresentation(data.card.label);
     return (
       <div className="flex h-full min-h-[100px] flex-col justify-center gap-1">
-        <span className="text-3xl font-semibold tracking-tight" style={{ color: chrome.primaryText }}>
+        <span className="text-3xl font-semibold tracking-tight text-white">
           {formatCompactNumber(data.card.value)}
         </span>
         <span className="text-sm text-muted-foreground">{data.card.label}</span>
+        <span className={cn("text-xs font-medium", captionClass)}>{caption}</span>
       </div>
     );
   }
@@ -52,7 +76,7 @@ export function ChartRenderer({ data }: { data: ChartData }) {
   if (data.kind === "line") {
     if (data.points.length === 0) return <EmptyState />;
     return (
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data.points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={chrome.gridline} vertical={false} />
           <XAxis dataKey="date" stroke={chrome.axis} tick={{ fill: chrome.mutedText, fontSize: 12 }} tickLine={false} axisLine={false} />
@@ -78,7 +102,7 @@ export function ChartRenderer({ data }: { data: ChartData }) {
   if (data.kind === "bar") {
     if (data.points.length === 0) return <EmptyState />;
     return (
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data.points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={chrome.gridline} vertical={false} />
           <XAxis
@@ -115,7 +139,7 @@ export function ChartRenderer({ data }: { data: ChartData }) {
   if (data.kind === "pie") {
     if (data.points.length === 0) return <EmptyState />;
     return (
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer width="100%" height="100%">
         <PieChart margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
           <Pie
             data={data.points}

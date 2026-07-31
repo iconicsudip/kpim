@@ -21,9 +21,9 @@ export function ColumnMappingForm({
   onChange: (mapping: ColumnMapping) => void;
 }) {
   return (
-    <div className="grid gap-6 sm:grid-cols-2">
+    <div className="space-y-4">
       <div className="space-y-2">
-        <Label>Which column is your date?</Label>
+        <Label className="text-xs text-muted-foreground font-semibold">Which column is your date?</Label>
         <Select
           value={mapping.dateColumn ?? NONE}
           onValueChange={(v) => onChange({ ...mapping, dateColumn: v === NONE ? null : v })}
@@ -43,7 +43,7 @@ export function ColumnMappingForm({
       </div>
 
       <div className="space-y-2">
-        <Label>Which column is the category/grouping? (optional)</Label>
+        <Label className="text-xs text-muted-foreground font-semibold">Which column is the category/grouping? (optional)</Label>
         <Select
           value={mapping.categoryColumn ?? NONE}
           onValueChange={(v) => onChange({ ...mapping, categoryColumn: v === NONE ? null : v })}
@@ -62,13 +62,13 @@ export function ColumnMappingForm({
         </Select>
       </div>
 
-      <div className="space-y-2 sm:col-span-2">
-        <Label>Which column(s) are the value(s) you want to track?</Label>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-md border p-3">
+      <div className="space-y-2">
+        <Label className="text-xs text-muted-foreground font-semibold">Which column(s) are the value(s) you want to track?</Label>
+        <div className="flex flex-wrap gap-3 rounded-md border border-border/40 p-3 bg-muted/5">
           {columns.map((col) => {
             const checked = mapping.valueColumns.includes(col);
             return (
-              <label key={col} className="flex items-center gap-2 text-sm">
+              <label key={col} className="flex items-center gap-2 text-sm text-white font-medium cursor-pointer">
                 <Checkbox
                   checked={checked}
                   onCheckedChange={(v) => {

@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getDashboardDetail } from "@/lib/dashboards";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { RenameDashboardForm } from "@/components/dashboard/RenameDashboardForm";

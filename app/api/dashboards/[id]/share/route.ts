@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getOwnedDashboard } from "@/lib/dashboards";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { rotateShareToken, revokeShare, regenerateSnapshot } from "@/lib/share/snapshot";

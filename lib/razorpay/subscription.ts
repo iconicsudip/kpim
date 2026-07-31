@@ -1,18 +1,19 @@
 import "server-only";
-import type Stripe from "stripe";
 import type { SubscriptionStatus } from "@/lib/db/schema";
-import { getCurrentUser } from "@/lib/auth/server";
-import { ensureUserProfile } from "@/lib/users";
+import { getCurrentUser } from "@/lib/auth/session";
 import { AppError } from "@/lib/errors";
 
-export function mapStripeStatus(status: Stripe.Subscription.Status): SubscriptionStatus {
+// Razorpay subscription statuses: created, authenticated, active, pending,
+// halted, cancelled, completed, expired, paused.
+export function mapRazorpayStatus(status: string): SubscriptionStatus {
   switch (status) {
     case "active":
       return "active";
-    case "trialing":
+    case "created":
+    case "authenticated":
       return "trialing";
-    case "past_due":
-    case "unpaid":
+    case "pending":
+    case "halted":
       return "past_due";
     default:
       return "canceled";
@@ -31,15 +32,13 @@ export async function getAccessState(): Promise<AccessState | null> {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const profile = await ensureUserProfile({ id: user.id, email: user.email });
-
-  const stillTrialing = profile.subscriptionStatus === "trialing" && profile.trialEndsAt > new Date();
+  const stillTrialing = user.subscriptionStatus === "trialing" && user.trialEndsAt > new Date();
 
   return {
     userId: user.id,
-    status: profile.subscriptionStatus,
-    trialEndsAt: profile.trialEndsAt,
-    hasWriteAccess: profile.subscriptionStatus === "active" || stillTrialing,
+    status: user.subscriptionStatus,
+    trialEndsAt: user.trialEndsAt,
+    hasWriteAccess: user.subscriptionStatus === "active" || stillTrialing,
   };
 }
 

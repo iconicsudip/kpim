@@ -6,11 +6,9 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AuthCard } from "@/components/auth/AuthCard";
-import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { authClient } from "@/lib/auth/client";
 import { signupSchema, type SignupInput } from "@/lib/validation/schemas";
@@ -27,20 +25,13 @@ export default function SignUpPage() {
 
   async function onSubmit(values: SignupInput) {
     setFormError(null);
-    const { error } = await authClient.signUp.email({
-      email: values.email,
-      name: values.name,
-      password: values.password,
-      callbackURL: "/dashboard",
-    });
-    if (error) {
-      const alreadyExists =
-        error.code === "USER_ALREADY_EXISTS" || /already exists|already registered/i.test(error.message ?? "");
-      setFormError(alreadyExists ? "An account with this email already exists." : error.message ?? "Something went wrong.");
-      return;
+    try {
+      await authClient.signUp(values);
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Something went wrong.");
     }
-    router.push("/dashboard");
-    router.refresh();
   }
 
   return (
@@ -57,13 +48,6 @@ export default function SignUpPage() {
       }
     >
       <div className="space-y-4">
-        <GoogleAuthButton />
-        <div className="flex items-center gap-2">
-          <Separator className="flex-1" />
-          <span className="text-xs text-muted-foreground">OR</span>
-          <Separator className="flex-1" />
-        </div>
-
         {formError && (
           <Alert variant="destructive">
             <AlertDescription>{formError}</AlertDescription>

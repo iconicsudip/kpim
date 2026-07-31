@@ -15,23 +15,37 @@ export const subscriptionStatusEnum = pgEnum("subscription_status", [
 
 export const chartTypeEnum = pgEnum("chart_type", ["line", "bar", "pie", "number_card"]);
 
-// No app-level `id` - primary key is the Neon Auth (Stack) user id, so this
-// table only ever holds fields Stack doesn't know about (billing state).
 export const users = pgTable("users", {
-  id: text("id").primaryKey(),
-  email: text("email").notNull(),
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  name: text("name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  stripeCustomerId: text("stripe_customer_id").unique(),
-  stripeSubscriptionId: text("stripe_subscription_id"),
+  razorpayCustomerId: text("razorpay_customer_id").unique(),
+  razorpaySubscriptionId: text("razorpay_subscription_id"),
   subscriptionStatus: subscriptionStatusEnum("subscription_status").notNull().default("trialing"),
   trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }).notNull(),
   currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
   cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
 });
 
+// Single-use password-reset tokens. Only a hash of the raw token is stored -
+// the raw token only ever exists in the emailed (or, for now, console-
+// logged) link, so a DB read alone can never be used to reset a password.
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const dashboards = pgTable("dashboards", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
+  userId: uuid("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull().default("Untitled Dashboard"),

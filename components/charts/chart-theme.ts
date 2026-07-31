@@ -1,11 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 
-// From the dataviz skill's validated default palette (references/palette.md).
-// Fixed order - never cycled or reassigned by rank.
+// From the dataviz skill's palette formula, re-ordered to lead with this
+// app's violet brand accent (references/palette.md slot 7), validated with
+// scripts/validate_palette.js against this app's navy dark surface
+// (#12101c) - both modes pass CVD separation, normal-vision floor, and
+// contrast with zero warnings.
 const CATEGORICAL_LIGHT = [
-  "#2a78d6", // 1 blue
+  "#4a3aa7", // 1 violet (brand)
   "#eb6834", // 2 orange
   "#1baf7a", // 3 aqua
   "#eda100", // 4 yellow
@@ -13,7 +17,7 @@ const CATEGORICAL_LIGHT = [
   "#008300", // 6 green
 ];
 const CATEGORICAL_DARK = [
-  "#3987e5",
+  "#9085e9",
   "#d95926",
   "#199e70",
   "#c98500",
@@ -30,17 +34,25 @@ const CHROME_LIGHT = {
   surface: "#fcfcfb",
 };
 const CHROME_DARK = {
-  gridline: "#2c2c2a",
-  axis: "#383835",
-  mutedText: "#898781",
+  gridline: "#242032",
+  axis: "#332e4d",
+  mutedText: "#8b87a8",
   secondaryText: "#c3c2b7",
   primaryText: "#ffffff",
-  surface: "#1a1a19",
+  surface: "#12101c",
 };
 
 export function useChartColors() {
   const { resolvedTheme } = useTheme();
-  const dark = resolvedTheme === "dark";
+  // First render (server + pre-hydration client) must be deterministic, or
+  // React throws a hydration mismatch - resolvedTheme is unknown to the
+  // server, so `dark` stays false until we know we're mounted on the
+  // client, then a normal post-mount re-render picks up the real theme.
+  const [mounted, setMounted] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setMounted(true), []);
+
+  const dark = mounted && resolvedTheme === "dark";
   return {
     dark,
     categorical: dark ? CATEGORICAL_DARK : CATEGORICAL_LIGHT,

@@ -29,6 +29,13 @@ export const resetPasswordSchema = z
   });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
+// Separate from resetPasswordSchema (UI-only confirm-password field) - this
+// is what the API route actually validates: token + new password.
+export const resetPasswordApiSchema = z.object({
+  token: z.string().min(1),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
 export const columnMappingSchema = z.object({
   dateColumn: z.string().nullable(),
   valueColumns: z.array(z.string()).min(1, "Select at least one value column"),
@@ -43,6 +50,7 @@ export const csvCommitSchema = z.object({
   dashboardId: z.string().uuid(),
   csvText: z.string().min(1),
   columnMapping: columnMappingSchema,
+  sourceType: z.enum(["csv", "google_sheets"]).optional(),
 });
 
 export const remapColumnsSchema = z.object({

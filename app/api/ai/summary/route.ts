@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { dataSources } from "@/lib/db/schema";
 import { getOwnedDashboard } from "@/lib/dashboards";
-import { requireActiveSubscription } from "@/lib/stripe/subscription";
+import { requireActiveSubscription } from "@/lib/razorpay/subscription";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { generateAndStoreSummary } from "@/lib/ai/service";
 import { regenerateSnapshot } from "@/lib/share/snapshot";

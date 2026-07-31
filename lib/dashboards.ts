@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiSummaries, charts, dashboards, dataSources } from "@/lib/db/schema";
 
@@ -10,6 +10,8 @@ export async function listDashboardsForUser(userId: string) {
       name: dashboards.name,
       updatedAt: dashboards.updatedAt,
       rowCount: dataSources.rowCount,
+      shareEnabled: dashboards.shareEnabled,
+      shareToken: dashboards.shareToken,
     })
     .from(dashboards)
     .leftJoin(dataSources, eq(dataSources.dashboardId, dashboards.id))
@@ -48,4 +50,14 @@ export async function getDashboardDetail(userId: string, dashboardId: string) {
     charts: chartRows,
     latestSummary: summaries[0] ?? null,
   };
+}
+
+/** Real count of AI summaries generated across all of a user's dashboards - shown in the sidebar usage indicator, not a fabricated number. */
+export async function countAiSummariesForUser(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(aiSummaries)
+    .innerJoin(dashboards, eq(dashboards.id, aiSummaries.dashboardId))
+    .where(eq(dashboards.userId, userId));
+  return row?.total ?? 0;
 }

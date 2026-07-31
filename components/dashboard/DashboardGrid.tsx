@@ -1,12 +1,14 @@
 "use client";
 
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DashboardChartCard } from "./DashboardChartCard";
-import { AddChartDialog } from "./AddChartDialog";
+import { ChartBuilderPanel } from "./ChartBuilderPanel";
 import { computeChartData } from "@/lib/charts/compute";
+import { cn } from "@/lib/utils";
 import type { ChartConfig, ChartType } from "@/lib/charts/types";
-import type { CsvRow } from "@/lib/csv/types";
+import type { CsvRow, ColumnMapping } from "@/lib/csv/types";
 
 export interface ChartRecordLike {
   id: string;
@@ -20,36 +22,118 @@ export function DashboardGrid({
   charts,
   rows,
   columns,
+  columnMapping,
 }: {
   dashboardId: string;
   charts: ChartRecordLike[];
   rows: CsvRow[];
   columns: string[];
+  columnMapping: ColumnMapping;
 }) {
   const router = useRouter();
-  const sorted = [...charts].sort((a, b) => a.order - b.order);
-  const numberCards = sorted.filter((c) => c.chartType === "number_card");
-  const otherCharts = sorted.filter((c) => c.chartType !== "number_card");
 
-  async function reorder(chartId: string, direction: -1 | 1) {
-    const index = sorted.findIndex((c) => c.id === chartId);
-    const swapWith = index + direction;
-    if (swapWith < 0 || swapWith >= sorted.length) return;
-    const next = [...sorted];
-    [next[index], next[swapWith]] = [next[swapWith], next[index]];
+  // ── Local ordered chart list (derived-state pattern) ──────────────────────
+  const [prevCharts, setPrevCharts] = useState<ChartRecordLike[]>(charts);
+  const [localCharts, setLocalCharts] = useState<ChartRecordLike[]>(() =>
+    [...charts].sort((a, b) => a.order - b.order)
+  );
+  const [isResizing, setIsResizing] = useState(false);
 
-    const res = await fetch(`/api/dashboards/${dashboardId}/charts`, {
+  if (charts !== prevCharts) {
+    setPrevCharts(charts);
+    setLocalCharts([...charts].sort((a, b) => a.order - b.order));
+  }
+
+  // ── Drag-to-reorder state ──────────────────────────────────────────────────
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const dragIndexRef = useRef<number>(-1);
+  const overIndexRef = useRef<number>(-1);
+  const isSavingRef = useRef(false);
+
+  function handleDragStart(id: string, index: number) {
+    setDragId(id);
+    dragIndexRef.current = index;
+  }
+
+  function handleDragEnter(id: string, index: number) {
+    if (id === dragId) return;
+    setOverId(id);
+    overIndexRef.current = index;
+    // Live reorder preview
+    setLocalCharts((prev) => {
+      const next = [...prev];
+      const from = dragIndexRef.current;
+      const to = index;
+      if (from === to) return prev;
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      dragIndexRef.current = to; // keep ref in sync
+      return next;
+    });
+  }
+
+  function handleDragOver(e: React.DragEvent) {
+    e.preventDefault(); // required to allow drop
+    e.dataTransfer.dropEffect = "move";
+  }
+
+  async function handleDrop() {
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    setDragId(null);
+    setOverId(null);
+
+    const newOrder = localCharts.map((c) => c.id);
+    try {
+      const res = await fetch(`/api/dashboards/${dashboardId}/charts`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order: newOrder }),
+      });
+      if (!res.ok) throw new Error("Could not save order.");
+      toast.success("Layout saved");
+      router.refresh();
+    } catch {
+      toast.error("Could not save card order.");
+      // Revert to server state
+      setLocalCharts([...charts].sort((a, b) => a.order - b.order));
+    } finally {
+      isSavingRef.current = false;
+    }
+  }
+
+  function handleDragEnd() {
+    setDragId(null);
+    setOverId(null);
+  }
+
+  // ── Resize callbacks ───────────────────────────────────────────────────────
+  function handleLiveResize(chartId: string, w: number, h: number) {
+    setIsResizing(true);
+    setLocalCharts((prev) =>
+      prev.map((c) => (c.id === chartId ? { ...c, config: { ...c.config, w, h } } : c))
+    );
+  }
+
+  async function handleFinalResize(chartId: string, currentConfig: ChartConfig, w: number, h: number) {
+    setIsResizing(false);
+    const updatedConfig = { ...currentConfig, w, h };
+    const res = await fetch(`/api/dashboards/${dashboardId}/charts/${chartId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ order: next.map((c) => c.id) }),
+      body: JSON.stringify({ config: updatedConfig }),
     });
     if (!res.ok) {
-      toast.error("Could not reorder charts.");
+      toast.error("Could not save card dimensions.");
+      router.refresh();
       return;
     }
+    toast.success("Layout saved");
     router.refresh();
   }
 
+  // ── Remove ─────────────────────────────────────────────────────────────────
   async function remove(chartId: string) {
     const res = await fetch(`/api/dashboards/${dashboardId}/charts/${chartId}`, { method: "DELETE" });
     if (!res.ok) {
@@ -60,66 +144,100 @@ export function DashboardGrid({
     router.refresh();
   }
 
+  // ── Empty state ────────────────────────────────────────────────────────────
   if (charts.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-16 text-center">
         <p className="text-sm text-muted-foreground">No charts yet.</p>
-        <AddChartDialog dashboardId={dashboardId} columns={columns} onCreated={() => router.refresh()} />
+        <ChartBuilderPanel dashboardId={dashboardId} columns={columns} rows={rows} onCreated={() => router.refresh()} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative">
       <div className="flex justify-end">
-        <AddChartDialog dashboardId={dashboardId} columns={columns} onCreated={() => router.refresh()} />
+        <ChartBuilderPanel dashboardId={dashboardId} columns={columns} rows={rows} onCreated={() => router.refresh()} />
       </div>
 
-      {numberCards.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {numberCards.map((chart) => {
-            const globalIndex = sorted.findIndex((c) => c.id === chart.id);
-            const data = computeChartData(chart.chartType, chart.config, rows);
-            if (!data) return null;
-            return (
-              <DashboardChartCard
-                key={chart.id}
-                title={chart.config.title}
-                data={data}
-                isNumberCard
-                isFirst={globalIndex === 0}
-                isLast={globalIndex === sorted.length - 1}
-                onMoveUp={() => reorder(chart.id, -1)}
-                onMoveDown={() => reorder(chart.id, 1)}
-                onRemove={() => remove(chart.id)}
-              />
-            );
-          })}
-        </div>
-      )}
+      <div className="relative min-h-[400px]">
+        {/* Visual grid net when resizing */}
+        {isResizing && (
+          <div className="absolute inset-0 grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 auto-rows-[160px] pointer-events-none z-0">
+            {Array.from({ length: 16 }).map((_, i) => (
+              <div key={i} className="border border-dashed border-indigo-500/10 rounded-xl bg-indigo-500/[0.005]" />
+            ))}
+          </div>
+        )}
 
-      {otherCharts.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {otherCharts.map((chart) => {
-            const globalIndex = sorted.findIndex((c) => c.id === chart.id);
+        {/* Grid */}
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 auto-rows-[160px] relative z-10">
+          {localCharts.map((chart, index) => {
             const data = computeChartData(chart.chartType, chart.config, rows);
             if (!data) return null;
+
+            const w = chart.config.w || (chart.chartType === "number_card" ? 1 : 2);
+            const h = chart.config.h || (chart.chartType === "number_card" ? 1 : 2);
+
+            const isDragging = dragId === chart.id;
+            const isOver = overId === chart.id;
+
             return (
-              <DashboardChartCard
+              <div
                 key={chart.id}
-                title={chart.config.title}
-                data={data}
-                isNumberCard={false}
-                isFirst={globalIndex === 0}
-                isLast={globalIndex === sorted.length - 1}
-                onMoveUp={() => reorder(chart.id, -1)}
-                onMoveDown={() => reorder(chart.id, 1)}
-                onRemove={() => remove(chart.id)}
-              />
+                draggable
+                onDragStart={() => handleDragStart(chart.id, index)}
+                onDragEnter={() => handleDragEnter(chart.id, index)}
+                onDragOver={handleDragOver}
+                onDrop={handleDrop}
+                onDragEnd={handleDragEnd}
+                style={{
+                  gridColumn: `span ${w}`,
+                  gridRow: `span ${h}`,
+                }}
+                className={cn(
+                  "h-full w-full transition-all duration-200 relative",
+                  isDragging && "opacity-40 scale-[0.97] z-50",
+                  isOver && !isDragging && "ring-2 ring-indigo-400/60 ring-offset-2 ring-offset-background rounded-2xl"
+                )}
+              >
+                {/* Drag handle indicator — shows on hover */}
+                <div
+                  className={cn(
+                    "absolute top-2 left-1/2 -translate-x-1/2 z-20 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none",
+                    isDragging && "opacity-100"
+                  )}
+                  aria-hidden
+                >
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="flex flex-col gap-0.5">
+                      {[0, 1].map((j) => (
+                        <div key={j} className="size-1 rounded-full bg-muted-foreground/40" />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+
+                <DashboardChartCard
+                  title={chart.config.title}
+                  data={data}
+                  config={chart.config}
+                  rows={rows}
+                  columnMapping={columnMapping}
+                  onRemove={() => remove(chart.id)}
+                  onResize={(newW, newH, isFinal) => {
+                    if (isFinal) {
+                      handleFinalResize(chart.id, chart.config, newW, newH);
+                    } else {
+                      handleLiveResize(chart.id, newW, newH);
+                    }
+                  }}
+                />
+              </div>
             );
           })}
         </div>
-      )}
+      </div>
     </div>
   );
 }

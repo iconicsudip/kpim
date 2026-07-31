@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { dataSources } from "@/lib/db/schema";
 import { getOwnedDashboard } from "@/lib/dashboards";
-import { requireActiveSubscription } from "@/lib/stripe/subscription";
+import { requireActiveSubscription } from "@/lib/razorpay/subscription";
 import { csvCommitSchema } from "@/lib/validation/schemas";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { parseCsvText } from "@/lib/csv/parse";
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     await db.delete(dataSources).where(eq(dataSources.dashboardId, body.dashboardId));
     await db.insert(dataSources).values({
       dashboardId: body.dashboardId,
-      sourceType: "csv",
+      sourceType: body.sourceType ?? "csv",
       rawData: parsed.rows,
       columnMapping: body.columnMapping,
       rowCount: parsed.rowCount,

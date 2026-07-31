@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Plus, LayoutDashboard, Rows3 } from "lucide-react";
-import { getCurrentUser } from "@/lib/auth/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { listDashboardsForUser } from "@/lib/dashboards";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +10,12 @@ export default async function DashboardListPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/auth/sign-in");
   const dashboards = await listDashboardsForUser(user.id);
+
+  // This is a single-active-dashboard product during the trial (see the
+  // create-dashboard route's plan gate) - land straight on it instead of a
+  // list of one. The grid below only ever renders for the zero-dashboards
+  // empty state now; it stays multi-dashboard-ready for after upgrade.
+  if (dashboards.length > 0) redirect(`/dashboard/${dashboards[0].id}`);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

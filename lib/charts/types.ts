@@ -8,6 +8,9 @@ export interface ChartConfig {
   valueColumn?: string;
   categoryColumn?: string;
   aggregation?: "sum" | "average" | "count";
+  width?: "normal" | "wide";
+  w?: number;
+  h?: number;
 }
 
 export interface TimeSeriesPoint {

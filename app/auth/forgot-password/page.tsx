@@ -20,10 +20,7 @@ export default function ForgotPasswordPage() {
   } = useForm<RequestResetInput>({ resolver: zodResolver(requestResetSchema) });
 
   async function onSubmit(values: RequestResetInput) {
-    await authClient.requestPasswordReset({
-      email: values.email,
-      redirectTo: `${location.origin}/auth/reset-password`,
-    });
+    await authClient.requestPasswordReset(values);
     // Always show the same confirmation, whether or not the email exists -
     // avoids leaking which emails have accounts.
     setSent(true);

@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { charts } from "@/lib/db/schema";
-import { getCurrentUser } from "@/lib/auth/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getOwnedDashboard } from "@/lib/dashboards";
 import { createChartSchema, reorderChartsSchema } from "@/lib/validation/schemas";
 import { AppError, toErrorResponse } from "@/lib/errors";
