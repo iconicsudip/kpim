@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { LandingDashboardMockup } from "@/components/landing/LandingDashboardMockup";
 import { FeatureGallery } from "@/components/landing/FeatureGallery";
+import { ZigzagFeatures } from "@/components/landing/ZigzagFeatures";
 
 const FEATURES = [
   {
@@ -166,6 +167,9 @@ export default function LandingPage() {
           {/* Dashboard Visual Mockup */}
           <LandingDashboardMockup />
         </section>
+
+        {/* ZIGZAG FEATURE TOUR */}
+        <ZigzagFeatures />
 
         {/* HOW IT WORKS */}
         <section className="border-t border-white/5 bg-white/[0.01] py-24">
