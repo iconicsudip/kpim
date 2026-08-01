@@ -6,6 +6,8 @@ import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { LandingDashboardMockup } from "@/components/landing/LandingDashboardMockup";
 import { FeatureGallery } from "@/components/landing/FeatureGallery";
 import { ZigzagFeatures } from "@/components/landing/ZigzagFeatures";
+import { TestimonialMarquee } from "@/components/landing/TestimonialMarquee";
+import { LiveFlowDiagram } from "@/components/landing/LiveFlowDiagram";
 
 const FEATURES = [
   {
@@ -171,68 +173,14 @@ export default function LandingPage() {
         {/* ZIGZAG FEATURE TOUR */}
         <ZigzagFeatures />
 
-        {/* HOW IT WORKS */}
-        <section className="border-t border-white/5 bg-white/[0.01] py-24">
-          <div className="mx-auto max-w-5xl px-6">
-            <div className="text-center mb-16">
-              <h2 className="text-3xl font-bold tracking-tight text-white mb-4">How it works</h2>
-              <p className="text-muted-foreground max-w-2xl mx-auto">From raw spreadsheet to beautiful insights in seconds.</p>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-8">
-              {STEPS.map((step, i) => (
-                <div key={step.title} className="relative group">
-                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  <div className="relative p-6">
-                    <div className="mb-6 flex size-12 items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white shadow-lg">
-                      <step.icon className="size-5" />
-                    </div>
-                    <div className="text-xl font-semibold text-white mb-2">{step.title}</div>
-                    <p className="text-muted-foreground leading-relaxed">{step.description}</p>
-                  </div>
-                  {i < STEPS.length - 1 && (
-                    <div className="hidden md:block absolute top-12 left-[calc(100%-2rem)] w-[4rem] border-t border-dashed border-white/20" />
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        {/* HOW IT WORKS LIVE FLOW DIAGRAM */}
+        <LiveFlowDiagram />
 
         {/* FEATURES GALLERY */}
         <FeatureGallery />
 
         {/* TESTIMONIALS */}
-        <section className="border-t border-white/5 bg-white/[0.01] py-24 relative overflow-hidden">
-          <div className="absolute top-1/2 left-0 -translate-y-1/2 w-[500px] h-[500px] bg-blue-500/10 blur-[120px] rounded-full pointer-events-none" />
-          <div className="mx-auto max-w-6xl px-6 relative z-10">
-            <div className="text-center mb-16">
-              <h2 className="text-3xl font-bold tracking-tight text-white mb-4">Loved by data-driven teams</h2>
-              <p className="text-muted-foreground max-w-2xl mx-auto">Don't just take our word for it. See what our customers have to say.</p>
-            </div>
-            <div className="grid md:grid-cols-3 gap-6">
-              {TESTIMONIALS.map((t, i) => (
-                <div key={i} className="rounded-2xl border border-white/10 bg-[#090a16]/80 p-8 shadow-xl backdrop-blur-xl transition-transform hover:-translate-y-1">
-                  <div className="flex items-center gap-1 mb-6">
-                    {[...Array(5)].map((_, j) => (
-                      <Star key={j} className="size-4 fill-indigo-500 text-indigo-500" />
-                    ))}
-                  </div>
-                  <p className="text-muted-foreground leading-relaxed mb-6">"{t.content}"</p>
-                  <div className="flex items-center gap-3">
-                    <div className={`flex size-10 items-center justify-center rounded-full text-white font-bold ${t.color}`}>
-                      {t.initials}
-                    </div>
-                    <div>
-                      <div className="text-white font-semibold text-sm">{t.name}</div>
-                      <div className="text-indigo-300 text-xs">{t.role}</div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <TestimonialMarquee />
 
         {/* PRICING */}
         <section className="py-24 relative overflow-hidden">

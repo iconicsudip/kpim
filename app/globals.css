@@ -128,3 +128,22 @@
     @apply font-sans;
   }
 }
+
+@layer utilities {
+  .animate-marquee {
+    animation: marquee 40s linear infinite;
+  }
+  .animate-marquee-reverse {
+    animation: marquee-reverse 40s linear infinite;
+  }
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-100% - 1.5rem)); } /* -1.5rem for gap */
+}
+
+@keyframes marquee-reverse {
+  from { transform: translateX(calc(-100% - 1.5rem)); }
+  to { transform: translateX(0); }
+}
