@@ -3,6 +3,8 @@ import { ArrowRight, Sparkles, LineChart, Share2, Upload, Database, ChevronRight
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FaqAccordion } from "@/components/landing/FaqAccordion";
+import { LandingDashboardMockup } from "@/components/landing/LandingDashboardMockup";
+import { FeatureGallery } from "@/components/landing/FeatureGallery";
 
 const FEATURES = [
   {
@@ -154,7 +156,7 @@ export default function LandingPage() {
               nativeButton={false}
               render={
                 <Link href="/auth/sign-up">
-                  Start your 14-day free trial
+                  Start your 3-day free trial
                   <ArrowRight className="size-4 ml-2" />
                 </Link>
               }
@@ -162,43 +164,7 @@ export default function LandingPage() {
           </div>
 
           {/* Dashboard Visual Mockup */}
-          <div className="mt-20 relative mx-auto w-full max-w-5xl rounded-xl border border-white/10 bg-[#090a16]/80 p-2 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-700 fill-mode-both">
-            <div className="absolute -inset-0.5 bg-gradient-to-b from-indigo-500/20 to-transparent rounded-xl blur opacity-50 pointer-events-none" />
-            <div className="relative rounded-lg border border-white/5 bg-[#050610] overflow-hidden">
-              <div className="flex items-center gap-2 border-b border-white/5 bg-white/[0.02] px-4 py-3">
-                <div className="flex gap-1.5">
-                  <div className="size-2.5 rounded-full bg-white/20" />
-                  <div className="size-2.5 rounded-full bg-white/20" />
-                  <div className="size-2.5 rounded-full bg-white/20" />
-                </div>
-              </div>
-              <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="md:col-span-1 space-y-4">
-                  <div className="h-32 rounded-lg border border-white/5 bg-gradient-to-br from-indigo-500/10 to-transparent p-4 flex flex-col justify-center">
-                    <div className="text-3xl font-bold text-white mb-1">24.5k</div>
-                    <div className="text-sm text-indigo-300">Total Users</div>
-                  </div>
-                  <div className="h-48 rounded-lg border border-white/5 bg-white/[0.02] p-4">
-                    <div className="flex items-center gap-2 mb-3">
-                      <Sparkles className="size-4 text-purple-400" />
-                      <div className="text-sm font-semibold text-white">AI Summary</div>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="h-2 w-full rounded bg-white/10" />
-                      <div className="h-2 w-5/6 rounded bg-white/10" />
-                      <div className="h-2 w-4/6 rounded bg-white/10" />
-                    </div>
-                  </div>
-                </div>
-                <div className="md:col-span-2 h-[344px] rounded-lg border border-white/5 bg-white/[0.02] p-4 relative overflow-hidden">
-                  <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-indigo-500/20 to-transparent" />
-                  <svg className="absolute bottom-0 w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 100">
-                    <path d="M0,100 L0,60 Q20,30 40,50 T80,40 T100,20 L100,100 Z" fill="rgba(99, 102, 241, 0.1)" stroke="rgba(99, 102, 241, 0.5)" strokeWidth="0.5" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-          </div>
+          <LandingDashboardMockup />
         </section>
 
         {/* HOW IT WORKS */}
@@ -229,25 +195,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* FEATURES GRID */}
-        <section className="mx-auto max-w-5xl px-6 py-24">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-bold tracking-tight text-white mb-4">Everything you need</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">Powerful features wrapped in an incredibly simple interface.</p>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] p-8 transition-all hover:bg-white/[0.04]">
-                <div className={`absolute inset-0 bg-gradient-to-br ${f.gradient} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
-                <div className={`mb-6 flex size-12 items-center justify-center rounded-xl bg-white/5 border border-white/10 ${f.iconColor}`}>
-                  <f.icon className="size-6" />
-                </div>
-                <h3 className="mb-3 text-xl font-semibold text-white">{f.title}</h3>
-                <p className="text-muted-foreground leading-relaxed">{f.description}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* FEATURES GALLERY */}
+        <FeatureGallery />
 
         {/* TESTIMONIALS */}
         <section className="border-t border-white/5 bg-white/[0.01] py-24 relative overflow-hidden">
@@ -355,7 +304,7 @@ export default function LandingPage() {
             />
             <div className="mt-6 flex items-center justify-center gap-2 text-sm text-indigo-200/60">
               <Shield className="size-4" />
-              <span>No credit card required. 14-day free trial.</span>
+              <span>No credit card required. 3-day free trial.</span>
             </div>
           </div>
         </section>
