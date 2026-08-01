@@ -10,8 +10,9 @@ import {
   ChevronRight,
   Database,
   Plug,
+  LayoutDashboard,
 } from "lucide-react";
-import { SampleDatasetSelector } from "@/components/dashboard/SampleDatasetSelector";
+import { Tooltip } from "antd";
 import { DashboardSettingsDrawer } from "@/components/dashboard/DashboardSettingsDrawer";
 import { cn } from "@/lib/utils";
 
@@ -24,25 +25,19 @@ function SidebarTooltip({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative group/tip flex items-center">
-      {children}
-      {/* Tooltip pill */}
-      <div
-        className={cn(
-          "pointer-events-none absolute left-full ml-3 z-50",
-          "flex items-center whitespace-nowrap",
-          "rounded-lg border border-indigo-500/20 bg-[#0d0f1e] px-2.5 py-1.5 shadow-lg shadow-black/30",
-          "text-xs font-semibold text-white",
-          // enter animation
-          "opacity-0 translate-x-1 transition-all duration-150 ease-out",
-          "group-hover/tip:opacity-100 group-hover/tip:translate-x-0"
-        )}
-      >
-        {label}
-        {/* left arrow */}
-        <span className="absolute -left-1 top-1/2 -translate-y-1/2 size-2 rotate-45 rounded-sm border-l border-t border-indigo-500/20 bg-[#0d0f1e]" />
-      </div>
-    </div>
+    <Tooltip 
+      title={label} 
+      placement="right" 
+      overlayInnerStyle={{ 
+        backgroundColor: "#0d0f1e", 
+        border: "1px solid rgba(99,102,241,0.2)", 
+        fontSize: "12px", 
+        fontWeight: 600,
+        boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.3)"
+      }}
+    >
+      <div>{children}</div>
+    </Tooltip>
   );
 }
 
@@ -70,6 +65,11 @@ export function DashboardContextSidebar({
   const activeTab = searchParams.get("tab") || "dashboard";
 
   const navItems = [
+    {
+      label: "Dashboard",
+      icon: LayoutDashboard,
+      tab: "dashboard",
+    },
     {
       label: "Data Table",
       icon: Table2,
@@ -133,15 +133,7 @@ export function DashboardContextSidebar({
         )}
       </div>
 
-      {/* Sample Datasets */}
-      {!collapsed && (
-        <div className="border-b border-border/15 px-3 py-3">
-          <p className="mb-2 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/60">
-            Sample Data
-          </p>
-          <SampleDatasetSelector dashboardId={dashboardId} />
-        </div>
-      )}
+
 
       {/* Dashboard-specific navigation */}
       <nav className="flex-1 space-y-0.5 px-2 py-3 overflow-y-auto">

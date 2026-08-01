@@ -63,7 +63,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium text-muted-foreground">{chart.title}</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="h-[300px]">
                   <ChartRenderer data={chart.data} />
                 </CardContent>
               </Card>

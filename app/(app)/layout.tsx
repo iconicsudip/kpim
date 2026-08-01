@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import { listDashboardsForUser, countAiSummariesForUser } from "@/lib/dashboards";
+import { listDashboardsForUser } from "@/lib/dashboards";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { DashboardContextSidebar } from "@/components/layout/DashboardContextSidebar";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { PaymentFailedBanner } from "@/components/billing/PaymentFailedBanner";
+import { PaywallGuard } from "@/components/billing/PaywallGuard";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -12,10 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // routes - this is a belt-and-suspenders check for direct RSC renders.
   if (!user) redirect("/auth/sign-in");
 
-  const [dashboards, aiSummaryCount] = await Promise.all([
-    listDashboardsForUser(user.id),
-    countAiSummariesForUser(user.id),
-  ]);
+  const dashboards = await listDashboardsForUser(user.id);
 
   const dashboardList = dashboards.map((d) => ({
     id: d.id,
@@ -32,14 +30,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         trialEndsAt={user.trialEndsAt}
         cancelAtPeriodEnd={user.cancelAtPeriodEnd}
         currentPeriodEnd={user.currentPeriodEnd}
-        aiSummaryCount={aiSummaryCount}
+        aiUsageCount={user.aiUsageCount}
         dashboards={dashboardList}
       />
       <DashboardContextSidebar dashboards={dashboardList} />
       <div className="flex h-svh flex-1 flex-col overflow-hidden">
-        <MobileNav />
-        {user.subscriptionStatus === "past_due" && <PaymentFailedBanner />}
-        <main className="flex-1 overflow-y-auto p-3 md:p-4">{children}</main>
+        <PaywallGuard 
+          status={user.subscriptionStatus}
+          trialEndsAt={user.trialEndsAt}
+          cancelAtPeriodEnd={user.cancelAtPeriodEnd}
+          currentPeriodEnd={user.currentPeriodEnd}
+        >
+          <MobileNav />
+          {user.subscriptionStatus === "past_due" && <PaymentFailedBanner />}
+          <main className="flex-1 overflow-y-auto p-3 md:p-4">{children}</main>
+        </PaywallGuard>
       </div>
     </div>
   );

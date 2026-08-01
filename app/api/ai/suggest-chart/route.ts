@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
-import OpenAI from "openai";
 import { db } from "@/lib/db";
 import { charts, dataSources } from "@/lib/db/schema";
 import { getOwnedDashboard } from "@/lib/dashboards";
@@ -10,30 +9,11 @@ import { detectColumnTypes } from "@/lib/csv/detect";
 import { regenerateSnapshot } from "@/lib/share/snapshot";
 import { createChartSchema } from "@/lib/validation/schemas";
 import { AppError, toErrorResponse } from "@/lib/errors";
+import { callAI, extractJSON } from "@/lib/ai/client";
 import type { ChartConfig } from "@/lib/charts/types";
 import type { CsvRow } from "@/lib/csv/types";
 
 const bodySchema = z.object({ dashboardId: z.string().uuid(), prompt: z.string().min(1).max(500) });
-
-function getModelCandidates(): string[] {
-  return [process.env.AI_MODEL_PRIMARY, process.env.AI_MODEL_FALLBACK_1, process.env.AI_MODEL_FALLBACK_2].filter(
-    (m): m is string => Boolean(m),
-  );
-}
-
-let client: OpenAI | null = null;
-function getClient(): OpenAI | null {
-  if (!process.env.AI_API_KEY || !process.env.AI_BASE_URL) return null;
-  if (!client) client = new OpenAI({ apiKey: process.env.AI_API_KEY, baseURL: process.env.AI_BASE_URL, maxRetries: 0 });
-  return client;
-}
-
-// Strips ```json ... ``` / ``` ... ``` fences some models wrap JSON in
-// despite being told not to.
-function extractJson(text: string): string {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  return (fenced ? fenced[1] : text).trim();
-}
 
 /**
  * Turns a natural-language request ("show revenue by month as a line
@@ -57,9 +37,7 @@ export async function POST(request: Request) {
     const columnNames = Object.keys(rows[0] ?? {});
     const detections = detectColumnTypes(rows, columnNames);
 
-    const openai = getClient();
-    const models = getModelCandidates();
-    if (!openai || models.length === 0) {
+    if (!process.env.AI_API_KEY || !process.env.AI_BASE_URL) {
       throw new AppError("AI isn't configured yet - add an AI_API_KEY to try this.", 500);
     }
 
@@ -75,27 +53,17 @@ export async function POST(request: Request) {
       `Request: ${prompt}`;
 
     let parsed: unknown = null;
-    for (const model of models) {
-      try {
-        const response = await openai.chat.completions.create(
-          {
-            model,
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: userPrompt },
-            ],
-            max_tokens: 200,
-            temperature: 0.2,
-          },
-          { signal: AbortSignal.timeout(6000) },
-        );
-        const text = response.choices[0]?.message?.content?.trim();
-        if (!text) continue;
-        parsed = JSON.parse(extractJson(text));
-        break;
-      } catch (error) {
-        console.error(`[suggest-chart] model "${model}" failed, trying next fallback`, error);
-      }
+    try {
+      const { text } = await callAI(
+        [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        { maxTokens: 200, temperature: 0.2, timeoutMs: 6000 },
+      );
+      parsed = extractJSON(text);
+    } catch (error) {
+      console.error("[suggest-chart] all AI models failed", error);
     }
 
     if (!parsed) throw new AppError("Couldn't reach the AI to build that chart. Try again in a moment.", 502);

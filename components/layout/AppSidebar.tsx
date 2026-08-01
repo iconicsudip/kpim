@@ -1,24 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname, useRouter, useParams, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   CreditCard,
   LogOut,
   Zap,
-  Upload,
-  Share2,
   Database,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth/client";
 import type { SubscriptionStatus } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Modal } from "antd";
 import { CsvUploadWizard } from "@/components/dashboard/CsvUploadWizard";
-import { ShareDialog } from "@/components/dashboard/ShareDialog";
 import { BillingModal } from "@/components/billing/BillingModal";
+import { UploadCsvModalButton } from "@/components/dashboard/UploadCsvModalButton";
+import { SignOutButton } from "@clerk/nextjs";
 
 function daysLeft(trialEndsAt: Date | null) {
   if (!trialEndsAt) return null;
@@ -31,7 +31,7 @@ export function AppSidebar({
   trialEndsAt,
   cancelAtPeriodEnd,
   currentPeriodEnd,
-  aiSummaryCount,
+  aiUsageCount,
   dashboards,
 }: {
   email: string;
@@ -39,7 +39,7 @@ export function AppSidebar({
   trialEndsAt: Date | null;
   cancelAtPeriodEnd: boolean;
   currentPeriodEnd: Date | null;
-  aiSummaryCount: number;
+  aiUsageCount?: number;
   dashboards: {
     id: string;
     name: string;
@@ -51,19 +51,14 @@ export function AppSidebar({
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
-  
+
   const dashboardId = (params?.dashboardId as string) || (dashboards[0]?.id ?? null);
   const activeTab = searchParams.get("tab") || "dashboard";
   const left = daysLeft(trialEndsAt);
-
-  async function handleSignOut() {
-    await authClient.signOut();
-    router.push("/");
-    router.refresh();
-  }
+  const [isAddDashboardOpen, setIsAddDashboardOpen] = useState(false);
 
   const activeDashboard = dashboards.find((d) => d.id === dashboardId);
-  const sidebarTitle = activeDashboard ? activeDashboard.name : "AI KPI Dashboard";
+  const sidebarTitle = activeDashboard ? activeDashboard.name : "KPim";
 
   // Global Navigation Items
   const navItems = [
@@ -95,7 +90,7 @@ export function AppSidebar({
           <Database className="size-5" />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold leading-tight text-white">AI KPI Dashboard</p>
+          <p className="truncate text-sm font-bold leading-tight text-white">KPim</p>
           <p className="truncate text-[11px] text-muted-foreground mt-0.5" title={email}>
             {sidebarTitle}
           </p>
@@ -103,33 +98,10 @@ export function AppSidebar({
       </div>
 
       {/* Upload CSV button prominent at top */}
-      <div className="px-4 pt-4 pb-2">
-        <Dialog>
-          <DialogTrigger
-            render={
-              <Button className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-4.5 flex gap-2 justify-center rounded-lg shadow-sm shadow-indigo-500/20 cursor-pointer">
-                <Upload className="size-4 text-white" />
-                Upload CSV
-              </Button>
-            }
-          />
-          <DialogContent className="bg-card border-border max-w-xl sm:max-w-xl">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-white">
-                <Upload className="size-4.5 text-indigo-400" />
-                Upload CSV Dataset
-              </DialogTitle>
-              <DialogDescription className="text-muted-foreground text-xs">
-                Upload a spreadsheet (.csv) to build or refresh your dashboard.
-              </DialogDescription>
-            </DialogHeader>
-            <CsvUploadWizard existingDashboardId={dashboardId || undefined} />
-          </DialogContent>
-        </Dialog>
-      </div>
+      <UploadCsvModalButton dashboardId={dashboardId || undefined} />
 
       <p className="px-5 pt-3 pb-1 text-[10px] font-bold tracking-wider text-muted-foreground uppercase">MAIN NAVIGATION</p>
-      
+
       {/* Navigation */}
       <nav className="flex-1 space-y-0.5 px-3 overflow-y-auto">
         {navItems.map((item) => {
@@ -180,7 +152,7 @@ export function AppSidebar({
                   {navLinkContent}
                 </Link>
               )}
-              
+
               {/* Nested Dashboards Tree */}
               {isDashboardItem && dashboards.length > 0 && (
                 <div className="ml-5 mt-1 border-l border-border/50 pl-3 space-y-1">
@@ -212,6 +184,43 @@ export function AppSidebar({
                       </div>
                     );
                   })}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddDashboardOpen(true)}
+                      className="group flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground cursor-pointer"
+                    >
+                      <span className="flex size-3 items-center justify-center rounded-[3px] border border-dashed border-muted-foreground/50 group-hover:border-foreground/50 transition-colors">
+                        <Plus className="size-2.5" />
+                      </span>
+                      Add dashboard
+                    </button>
+                    <Modal
+                      open={isAddDashboardOpen}
+                      onCancel={() => setIsAddDashboardOpen(false)}
+                      footer={null}
+                      width={1024}
+                      centered
+                      className="!w-[95vw] sm:!w-[90vw] md:!w-[80vw]"
+                      styles={{
+                        container: { backgroundColor: "#090a16", border: "1px solid rgba(255,255,255,0.1)", padding: 0 },
+                        body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden" }
+                      }}
+                      title={
+                        <div className="flex items-center gap-2 text-white px-6 pt-6 pb-2">
+                          <Plus className="size-4.5 text-indigo-400" />
+                          <div>
+                            <div className="text-lg font-semibold">Create Dashboard</div>
+                            <div className="text-muted-foreground text-xs font-normal mt-1">Upload a spreadsheet (.csv or .xlsx) to build a new live dashboard.</div>
+                          </div>
+                        </div>
+                      }
+                    >
+                      <div className="px-6 pb-6">
+                        <CsvUploadWizard />
+                      </div>
+                    </Modal>
+                  </div>
                 </div>
               )}
             </div>
@@ -233,12 +242,12 @@ export function AppSidebar({
             <div className="h-1.5 overflow-hidden rounded-full bg-indigo-950/60">
               <div
                 className="h-full rounded-full bg-indigo-500"
-                style={{ width: `${left !== null ? Math.min(100, Math.max(4, (left / 14) * 100)) : 0}%` }}
+                style={{ width: `${left !== null ? Math.min(100, Math.max(4, (left / 3) * 100)) : 0}%` }}
               />
             </div>
             <div className="flex items-center justify-between text-[10px] text-muted-foreground">
               <span>
-                {aiSummaryCount} AI {aiSummaryCount === 1 ? "summary" : "summaries"} generated
+                {aiUsageCount ?? 0} / 50 AI uses
               </span>
               <BillingModal
                 trigger={
@@ -255,39 +264,25 @@ export function AppSidebar({
           </div>
         )}
 
-        {/* Share View outline button Modal */}
-        {activeDashboard && (
-          <Dialog>
-            <DialogTrigger
-              render={
-                <Button
-                  variant="outline"
-                  className="w-full justify-center gap-2 border-indigo-500/20 text-indigo-400 hover:bg-indigo-500/10 hover:text-white cursor-pointer"
-                >
-                  <Share2 className="size-4" />
-                  Share View
-                </Button>
-              }
-            />
-            <DialogContent className="bg-card border-border max-w-md">
-              <ShareDialog
-                dashboardId={activeDashboard.id}
-                shareEnabled={activeDashboard.shareEnabled}
-                shareToken={activeDashboard.shareToken}
-              />
-            </DialogContent>
-          </Dialog>
-        )}
+        {/* User Profile */}
+        <div className="flex items-center gap-3 rounded-lg border border-border/50 bg-card/50 p-2 hover:bg-card transition-colors">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-indigo-500/10 text-indigo-400 font-bold uppercase shadow-sm border border-indigo-500/20">
+            {email ? email[0] : "U"}
+          </div>
+          <div className="flex flex-col flex-1 overflow-hidden">
+            <span className="truncate text-sm font-semibold text-foreground leading-tight">{email}</span>
+            <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mt-0.5">{status === "active" ? "Pro Member" : "Free Tier"}</span>
+          </div>
+        </div>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start gap-2 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-          onClick={handleSignOut}
-        >
-          <LogOut className="size-4 text-muted-foreground" />
-          Log out
-        </Button>
+        <div className="mt-auto px-4 py-3">
+          <SignOutButton>
+            <Button variant="outline" className="w-full">
+              <LogOut className="mr-2 size-4" />
+              Sign Out
+            </Button>
+          </SignOutButton>
+        </div>
       </div>
     </aside>
   );

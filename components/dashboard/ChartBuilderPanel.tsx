@@ -3,15 +3,7 @@
 import { useState } from "react";
 import { Plus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Drawer } from "antd";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,25 +89,42 @@ export function ChartBuilderPanel({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button variant="outline" size="sm" className="gap-1.5 border-border/50 bg-card hover:bg-muted text-xs font-semibold cursor-pointer">
-            <Plus className="size-3.5 text-indigo-400" />
-            Add Chart
-          </Button>
-        }
-      />
-      <DialogContent
-        showCloseButton
-        className="top-0 right-0 left-auto bottom-0 h-full max-h-none w-full max-w-md translate-x-0 translate-y-0 grid-rows-[auto_1fr_auto] gap-0 overflow-y-auto rounded-none sm:max-w-md"
-      >
-        <DialogHeader className="pb-4">
-          <DialogTitle>Chart Builder</DialogTitle>
-          <DialogDescription>Configure below - preview updates live.</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 overflow-y-auto">
+    <>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="gap-1.5 border-border/50 bg-card hover:bg-muted text-xs">
+        <Plus className="size-3.5" />
+        Add Chart
+      </Button>
+              <Drawer
+          open={open}
+          onClose={() => setOpen(false)}
+          title={
+            <div>
+              <div className="text-lg font-semibold text-white">Chart Builder</div>
+              <div className="text-muted-foreground text-xs font-normal mt-1">Configure below - preview updates live.</div>
+            </div>
+          }
+          placement="right"
+          size="default" // ~378px, replaces width={448}
+          styles={{
+            body: { padding: 0, display: "flex", flexDirection: "column" },
+            header: { backgroundColor: "#090a16", borderBottom: "1px solid rgba(255,255,255,0.1)" },
+            mask: { backdropFilter: "blur(4px)" },
+            wrapper: { borderLeft: "1px solid rgba(99, 102, 241, 0.15)", backgroundColor: "#090a16" }
+          }}
+          footer={
+            <div className="flex justify-end gap-2 border-t border-border/15 p-4 bg-[#090a16]">
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCreate} disabled={submitting}>
+                {submitting && <Loader2 className="size-4 animate-spin" />}
+                <Plus className="size-4" />
+                Add to dashboard
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4 overflow-y-auto p-4 bg-[#090a16] h-full text-foreground">
           <div className="space-y-2">
             <Label>Chart type</Label>
             <div className="grid grid-cols-4 gap-2">
@@ -190,19 +199,8 @@ export function ChartBuilderPanel({
             </div>
           </div>
         </div>
-
-        <DialogFooter className="mt-4">
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleCreate} disabled={submitting}>
-            {submitting && <Loader2 className="size-4 animate-spin" />}
-            <Plus className="size-4" />
-            Add to dashboard
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </Drawer>
+        </>
   );
 }
 

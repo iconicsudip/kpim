@@ -25,23 +25,36 @@ function loadCheckoutScript(): Promise<void> {
   });
 }
 
-export function UpgradeButton({ label = "Upgrade now" }: { label?: string }) {
+export function UpgradeButton({ 
+  label = "Upgrade now",
+  provider = "paypal",
+  plan = "pro",
+}: { 
+  label?: string;
+  provider?: "paypal" | "razorpay";
+  plan?: "starter" | "pro";
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   async function handleClick() {
     setLoading(true);
     try {
-      await loadCheckoutScript();
 
-      const createRes = await fetch("/api/razorpay/subscription", { method: "POST" });
+
+      await loadCheckoutScript();
+      const createRes = await fetch("/api/razorpay/subscription", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
       const createBody = await createRes.json();
       if (!createRes.ok) throw new Error(createBody.error ?? "Could not start checkout.");
 
       const razorpay = new window.Razorpay({
         key: createBody.keyId,
         subscription_id: createBody.subscriptionId,
-        name: "KPI Dashboard",
+        name: "KPim",
         description: "Pro plan subscription",
         theme: { color: "#9085e9" },
         handler: async (response: {
@@ -75,8 +88,12 @@ export function UpgradeButton({ label = "Upgrade now" }: { label?: string }) {
   }
 
   return (
-    <Button onClick={handleClick} disabled={loading}>
-      {loading && <Loader2 className="size-4 animate-spin" />}
+    <Button 
+      onClick={handleClick} 
+      disabled={loading}
+      className="w-full h-[45px] bg-[#0070ba] hover:bg-[#005ea6] text-white font-medium text-[15px] rounded-none transition-colors border-none"
+    >
+      {loading && <Loader2 className="size-4 animate-spin mr-2" />}
       {label}
     </Button>
   );

@@ -17,16 +17,20 @@ export const chartTypeEnum = pgEnum("chart_type", ["line", "bar", "pie", "number
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
+  clerkId: text("clerk_id").unique(),
   email: text("email").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
+  passwordHash: text("password_hash"),
   name: text("name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   razorpayCustomerId: text("razorpay_customer_id").unique(),
   razorpaySubscriptionId: text("razorpay_subscription_id"),
+  paypalCustomerId: text("paypal_customer_id").unique(),
+  paypalSubscriptionId: text("paypal_subscription_id"),
   subscriptionStatus: subscriptionStatusEnum("subscription_status").notNull().default("trialing"),
   trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }).notNull(),
   currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
   cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  aiUsageCount: integer("ai_usage_count").notNull().default(0),
 });
 
 // Single-use password-reset tokens. Only a hash of the raw token is stored -

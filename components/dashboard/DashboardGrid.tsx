@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DashboardChartCard } from "./DashboardChartCard";
 import { ChartBuilderPanel } from "./ChartBuilderPanel";
-import { computeChartData } from "@/lib/charts/compute";
+import { isChartConfigured } from "@/lib/charts/compute";
 import { cn } from "@/lib/utils";
 import type { ChartConfig, ChartType } from "@/lib/charts/types";
 import type { CsvRow, ColumnMapping } from "@/lib/csv/types";
@@ -43,6 +43,15 @@ export function DashboardGrid({
     setPrevCharts(charts);
     setLocalCharts([...charts].sort((a, b) => a.order - b.order));
   }
+
+  // Lets the stable callbacks below read the latest chart configs (e.g. to
+  // build the PATCH body on resize-end) without depending on `localCharts`
+  // itself - depending on it would give DashboardChartCard a new onResize
+  // reference on every live-resize tick, defeating its memoization.
+  const localChartsRef = useRef(localCharts);
+  useEffect(() => {
+    localChartsRef.current = localCharts;
+  }, [localCharts]);
 
   // ── Drag-to-reorder state ──────────────────────────────────────────────────
   const [dragId, setDragId] = useState<string | null>(null);
@@ -109,15 +118,20 @@ export function DashboardGrid({
   }
 
   // ── Resize callbacks ───────────────────────────────────────────────────────
-  function handleLiveResize(chartId: string, w: number, h: number) {
+  // useCallback with stable deps only (no localCharts) so DashboardChartCard
+  // gets the same onResize/onRemove reference across renders and its
+  // React.memo actually bails on unrelated siblings during drag/resize.
+  const handleLiveResize = useCallback((chartId: string, w: number, h: number) => {
     setIsResizing(true);
     setLocalCharts((prev) =>
       prev.map((c) => (c.id === chartId ? { ...c, config: { ...c.config, w, h } } : c))
     );
-  }
+  }, []);
 
-  async function handleFinalResize(chartId: string, currentConfig: ChartConfig, w: number, h: number) {
+  const handleFinalResize = useCallback(async (chartId: string, w: number, h: number) => {
     setIsResizing(false);
+    const currentConfig = localChartsRef.current.find((c) => c.id === chartId)?.config;
+    if (!currentConfig) return;
     const updatedConfig = { ...currentConfig, w, h };
     const res = await fetch(`/api/dashboards/${dashboardId}/charts/${chartId}`, {
       method: "PATCH",
@@ -131,10 +145,18 @@ export function DashboardGrid({
     }
     toast.success("Layout saved");
     router.refresh();
-  }
+  }, [dashboardId, router]);
+
+  const handleResize = useCallback(
+    (chartId: string, w: number, h: number, isFinal: boolean) => {
+      if (isFinal) handleFinalResize(chartId, w, h);
+      else handleLiveResize(chartId, w, h);
+    },
+    [handleFinalResize, handleLiveResize],
+  );
 
   // ── Remove ─────────────────────────────────────────────────────────────────
-  async function remove(chartId: string) {
+  const handleRemove = useCallback(async (chartId: string) => {
     const res = await fetch(`/api/dashboards/${dashboardId}/charts/${chartId}`, { method: "DELETE" });
     if (!res.ok) {
       toast.error("Could not remove chart.");
@@ -142,7 +164,7 @@ export function DashboardGrid({
     }
     toast.success("Chart removed");
     router.refresh();
-  }
+  }, [dashboardId, router]);
 
   // ── Empty state ────────────────────────────────────────────────────────────
   if (charts.length === 0) {
@@ -173,8 +195,7 @@ export function DashboardGrid({
         {/* Grid */}
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 auto-rows-[160px] relative z-10">
           {localCharts.map((chart, index) => {
-            const data = computeChartData(chart.chartType, chart.config, rows);
-            if (!data) return null;
+            if (!isChartConfigured(chart.chartType, chart.config)) return null;
 
             const w = chart.config.w || (chart.chartType === "number_card" ? 1 : 2);
             const h = chart.config.h || (chart.chartType === "number_card" ? 1 : 2);
@@ -219,19 +240,14 @@ export function DashboardGrid({
                 </div>
 
                 <DashboardChartCard
+                  id={chart.id}
                   title={chart.config.title}
-                  data={data}
+                  chartType={chart.chartType}
                   config={chart.config}
                   rows={rows}
                   columnMapping={columnMapping}
-                  onRemove={() => remove(chart.id)}
-                  onResize={(newW, newH, isFinal) => {
-                    if (isFinal) {
-                      handleFinalResize(chart.id, chart.config, newW, newH);
-                    } else {
-                      handleLiveResize(chart.id, newW, newH);
-                    }
-                  }}
+                  onRemove={handleRemove}
+                  onResize={handleResize}
                 />
               </div>
             );

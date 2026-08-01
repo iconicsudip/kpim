@@ -1,5 +1,5 @@
 {
-  "id": "607a3e20-dc46-4c11-9062-44e5192a46a3",
+  "id": "5e35e629-56b2-4230-94de-7b50dca55f62",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -426,6 +426,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "clerk_id": {
+          "name": "clerk_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "email": {
           "name": "email",
           "type": "text",
@@ -436,7 +442,7 @@
           "name": "password_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "name": {
           "name": "name",
@@ -459,6 +465,18 @@
         },
         "razorpay_subscription_id": {
           "name": "razorpay_subscription_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paypal_customer_id": {
+          "name": "paypal_customer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paypal_subscription_id": {
+          "name": "paypal_subscription_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -489,12 +507,26 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "ai_usage_count": {
+          "name": "ai_usage_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "users_clerk_id_unique": {
+          "name": "users_clerk_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "clerk_id"
+          ]
+        },
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
@@ -507,6 +539,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "razorpay_customer_id"
+          ]
+        },
+        "users_paypal_customer_id_unique": {
+          "name": "users_paypal_customer_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "paypal_customer_id"
           ]
         }
       },

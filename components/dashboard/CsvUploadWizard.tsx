@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Modal } from "antd";
 import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { parseCsvText } from "@/lib/csv/parse";
 import { detectColumnTypes, suggestColumnMapping } from "@/lib/csv/detect";
@@ -50,17 +50,29 @@ export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?:
 
   async function handleFile(selected: File) {
     setParseError(null);
-    if (!selected.name.toLowerCase().endsWith(".csv")) {
-      setParseError("Please upload a .csv file.");
+    const name = selected.name.toLowerCase();
+    const isExcel = name.endsWith(".xlsx");
+    if (!name.endsWith(".csv") && !isExcel) {
+      setParseError("Please upload a .csv or .xlsx file.");
       return;
     }
     if (selected.size > MAX_CSV_BYTES) {
       setParseError("That file is larger than the 10MB limit.");
       return;
     }
+    const suggestedName = selected.name.replace(/\.(csv|xlsx)$/i, "");
     try {
-      const text = await selected.text();
-      processCsvText(text, selected.name.replace(/\.csv$/i, ""));
+      if (isExcel) {
+        const formData = new FormData();
+        formData.append("file", selected);
+        const res = await fetch("/api/csv/from-excel", { method: "POST", body: formData });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error ?? "Could not read that file.");
+        processCsvText(body.csvText, suggestedName);
+      } else {
+        const text = await selected.text();
+        processCsvText(text, suggestedName);
+      }
     } catch (err) {
       setParseError(err instanceof Error ? err.message : "Could not read that file.");
     }
@@ -108,7 +120,12 @@ export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?:
       const commitRes = await fetch("/api/csv/commit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dashboardId, csvText, columnMapping: mapping, sourceType: source }),
+        body: JSON.stringify({
+          dashboardId,
+          csvText,
+          columnMapping: mapping,
+          sourceType: source === "file" ? "csv" : source,
+        }),
       });
       const commitBody = await commitRes.json();
       if (!commitRes.ok) throw new Error(commitBody.error ?? "Could not process that file.");
@@ -263,18 +280,30 @@ export function CsvUploadWizard({ existingDashboardId }: { existingDashboardId?:
 
 function UpgradeModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-card border-border max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-white">
+          <Modal 
+        open={open} 
+        onCancel={() => onOpenChange(false)}
+        footer={null}
+        width={448} // max-w-md
+        centered
+        className="!w-[95vw] sm:!w-[448px]"
+        styles={{
+          container: { backgroundColor: "#090a16", border: "1px solid rgba(255,255,255,0.1)", padding: 0 },
+          body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden" }
+        }}
+        title={
+          <div className="flex items-center gap-2 text-white px-6 pt-6 pb-2">
             <Zap className="size-4.5 text-amber-400 fill-amber-400/20" />
-            Upgrade to Pro
-          </DialogTitle>
-          <DialogDescription className="text-muted-foreground text-xs">
-            Your free trial includes 1 dashboard. Upgrade to Pro to create unlimited dashboards, unlock AI summaries, and integrate live data.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 pt-3">
+            <div>
+              <div className="text-lg font-semibold">Upgrade to Pro</div>
+              <div className="text-muted-foreground text-xs font-normal mt-1">
+                Your free trial includes 1 dashboard. Upgrade to Pro to create unlimited dashboards, unlock AI summaries, and integrate live data.
+              </div>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-4 px-6 pb-6 pt-3">
           <ul className="space-y-2 text-xs">
             <li className="flex items-center gap-2 text-muted-foreground">
               <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -300,7 +329,6 @@ function UpgradeModal({ open, onOpenChange }: { open: boolean; onOpenChange: (op
             <UpgradeButton label="Upgrade to Pro - ₹1499/mo" />
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
-  );
+      </Modal>
+      );
 }

@@ -28,8 +28,8 @@ export function CsvUploadDropzone({ onFile }: { onFile: (file: File) => void }) 
     >
       <UploadCloud className="size-8 text-muted-foreground" />
       <div>
-        <p className="font-medium">Drag and drop your CSV here</p>
-        <p className="text-sm text-muted-foreground">or click to browse - max 10MB</p>
+        <p className="font-medium">Drag and drop your CSV or Excel file here</p>
+        <p className="text-sm text-muted-foreground">or click to browse - .csv or .xlsx, max 10MB</p>
       </div>
       <button
         type="button"
@@ -41,7 +41,7 @@ export function CsvUploadDropzone({ onFile }: { onFile: (file: File) => void }) 
       <input
         ref={inputRef}
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];

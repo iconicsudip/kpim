@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Papa from "papaparse";
 import { toast } from "sonner";
-import Link from "next/link";
+import { DashboardSettingsDrawer } from "./DashboardSettingsDrawer";
 import { DashboardTopBar } from "./DashboardTopBar";
 import { AiInsightPanel } from "./AiInsightPanel";
 import { DashboardFilters } from "./DashboardFilters";
@@ -25,9 +25,9 @@ import { KpiGrid } from "./KpiGrid";
 import { DashboardGrid } from "./DashboardGrid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table } from "antd";
 import type { CsvRow, ColumnMapping } from "@/lib/csv/types";
 import type { ChartRecordLike } from "./DashboardGrid";
 
@@ -69,9 +69,14 @@ interface DashboardDetailViewProps {
   charts: ChartRecordLike[];
   latestSummary: {
     summaryText: string;
+    generatedAt: Date;
+    modelUsed: string;
     isFallback: boolean;
   } | null;
   subscriptionStatus: "trialing" | "active" | "past_due" | "canceled";
+  trialEndsAt: Date | null;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: Date | null;
 }
 
 export function DashboardDetailView({
@@ -81,6 +86,9 @@ export function DashboardDetailView({
   charts,
   latestSummary,
   subscriptionStatus,
+  trialEndsAt,
+  cancelAtPeriodEnd,
+  currentPeriodEnd,
 }: DashboardDetailViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -113,6 +121,7 @@ export function DashboardDetailView({
         />
         <DashboardFilters
           rows={rows}
+          columns={columns}
           categoryColumn={columnMapping.categoryColumn}
           dateColumn={columnMapping.dateColumn}
           onFilterChange={setFilteredRows}
@@ -125,23 +134,29 @@ export function DashboardDetailView({
 
   // --- Sub-view: 2. Raw Data Table View ---
   const [tableSearch, setTableSearch] = useState("");
-  const [tablePage, setTablePage] = useState(0);
-  const PAGE_SIZE = 25;
 
   const tableFilteredRows = useMemo(() => {
     if (!tableSearch.trim()) return rows;
-    const needle = tableSearch.trim().toLowerCase();
-    return rows.filter((row) =>
-      columns.some((col) => String(row[col] ?? "").toLowerCase().includes(needle))
-    );
-  }, [rows, columns, tableSearch]);
+    const lower = tableSearch.toLowerCase();
+    return rows.filter((r) => Object.values(r).some((v) => String(v).toLowerCase().includes(lower)));
+  }, [rows, tableSearch]);
 
-  const pageCount = Math.max(1, Math.ceil(tableFilteredRows.length / PAGE_SIZE));
-  const currentPage = Math.min(tablePage, pageCount - 1);
-  const pageRows = tableFilteredRows.slice(
-    currentPage * PAGE_SIZE,
-    currentPage * PAGE_SIZE + PAGE_SIZE
-  );
+  const antdColumns = useMemo(() => {
+    return columns.map((col) => ({
+      title: col,
+      dataIndex: col,
+      key: col,
+      render: (text: unknown) => (
+        <span className="whitespace-nowrap text-xs text-muted-foreground">
+          {(text as React.ReactNode) || <span className="text-muted-foreground/40 italic">empty</span>}
+        </span>
+      ),
+    }));
+  }, [columns]);
+
+  const antdDataSource = useMemo(() => {
+    return tableFilteredRows.map((row, i) => ({ ...row, key: i }));
+  }, [tableFilteredRows]);
 
   function exportCsv() {
     const csv = Papa.unparse(tableFilteredRows);
@@ -165,47 +180,7 @@ export function DashboardDetailView({
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            {/* AI Generate KPI Modal */}
-            <Dialog>
-              <DialogTrigger
-                render={
-                  <Button variant="outline" size="sm" className="gap-1.5 text-xs border-indigo-500/20 text-indigo-400 bg-indigo-500/5 hover:bg-indigo-500/10">
-                    <Sparkles className="size-3.5 fill-indigo-400/10" />
-                    AI Generate KPI
-                  </Button>
-                }
-              />
-              <DialogContent className="bg-card border-border max-w-md">
-                <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2 text-white text-base">
-                    <Sparkles className="size-4.5 text-indigo-400 fill-indigo-400/20" />
-                    AI KPI Generator
-                  </DialogTitle>
-                  <DialogDescription className="text-muted-foreground text-xs">
-                    Describe the chart or number card you want to build from this table. AI will configure it instantly.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 pt-3">
-                  <Input
-                    placeholder="e.g. Total MRR over time, Average Customers, top Plan_Tier, etc."
-                    value={aiPrompt}
-                    onChange={(e) => setAiPrompt(e.target.value)}
-                    className="bg-muted/20 border-border/50 text-white placeholder:text-muted-foreground/60 text-xs h-10"
-                    disabled={generatingChart}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
-                      onClick={() => handleAiGenerateChart(aiPrompt)}
-                      disabled={generatingChart || !aiPrompt.trim()}
-                    >
-                      {generatingChart && <Loader2 className="size-3.5 animate-spin mr-1.5" />}
-                      Generate Chart
-                    </Button>
-                  </div>
-                </div>
-              </DialogContent>
-            </Dialog>
+
 
             <Button variant="outline" size="sm" className="gap-1.5 text-xs text-muted-foreground hover:text-white" onClick={exportCsv}>
               <Download className="size-3.5" />
@@ -222,7 +197,6 @@ export function DashboardDetailView({
                 value={tableSearch}
                 onChange={(e) => {
                   setTableSearch(e.target.value);
-                  setTablePage(0);
                 }}
                 className="pl-9 bg-muted/20 border-border/50 h-9 text-sm text-white placeholder:text-muted-foreground/60 rounded-lg"
               />
@@ -235,62 +209,14 @@ export function DashboardDetailView({
           </div>
 
           <div className="overflow-auto rounded-lg border border-border/40">
-            <Table>
-              <TableHeader className="bg-muted/10">
-                <TableRow>
-                  {columns.map((col) => (
-                    <TableHead key={col} className="whitespace-nowrap text-white font-semibold text-xs py-3">
-                      {col}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pageRows.map((row, i) => (
-                  <TableRow key={i} className="hover:bg-muted/10 border-b border-border/20">
-                    {columns.map((col) => (
-                      <TableCell key={col} className="whitespace-nowrap text-xs text-muted-foreground py-2.5">
-                        {row[col] || <span className="text-muted-foreground/40 italic">empty</span>}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-                {pageRows.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={columns.length} className="py-8 text-center text-muted-foreground">
-                      No matching rows found.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
-            <span>
-              Page {currentPage + 1} of {pageCount} ({tableFilteredRows.length.toLocaleString()} matching rows)
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 text-xs"
-                disabled={currentPage === 0}
-                onClick={() => setTablePage((p) => Math.max(0, p - 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 text-xs"
-                disabled={currentPage >= pageCount - 1}
-                onClick={() => setTablePage((p) => Math.min(pageCount - 1, p + 1))}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+                          <Table
+                columns={antdColumns}
+                dataSource={antdDataSource}
+                pagination={{ pageSize: 25, showSizeChanger: true }}
+                size="small"
+                scroll={{ x: "max-content" }}
+              />
+                      </div>
         </CardContent>
       </Card>
     );
@@ -347,7 +273,7 @@ export function DashboardDetailView({
     sendChatMessage(chatInput.trim());
   }
 
-  const [aiPrompt, setAiPrompt] = useState("");
+
   const [generatingChart, setGeneratingChart] = useState(false);
 
   async function handleAiGenerateChart(prompt: string) {
@@ -362,7 +288,6 @@ export function DashboardDetailView({
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Could not generate that chart.");
       toast.success(`Successfully added chart: "${body.chart.config.title}"`);
-      setAiPrompt("");
       setChatInput("");
       setChatHistory((h) => [...h, { role: "assistant", content: `Added "${body.chart.config.title}" to this dashboard.` }]);
       router.push(`/dashboard/${dashboardId}?tab=dashboard`);
@@ -554,14 +479,22 @@ export function DashboardDetailView({
                   </p>
                   <div className="mt-4 pt-4 border-t border-border/20 flex justify-end">
                     {c.available ? (
-                      <Button
-                        size="xs"
-                        className="bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] py-3.5 px-3 rounded-lg font-semibold gap-1"
-                        nativeButton={false}
-                        render={
-                          <Link href={`/dashboard/${dashboardId}/settings`}>
+                      <DashboardSettingsDrawer
+                        dashboardId={dashboardId}
+                        dashboardName={dashboard.name}
+                        shareEnabled={dashboard.shareEnabled}
+                        shareToken={dashboard.shareToken}
+                        columns={columns}
+                        columnMapping={columnMapping}
+                        hasData={Boolean(dataSource)}
+                        defaultSection="replace-data"
+                        customTrigger={
+                          <Button
+                            size="xs"
+                            className="bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] py-3.5 px-3 rounded-lg font-semibold gap-1"
+                          >
                             Use this source <ArrowRight className="size-2.5 text-white" />
-                          </Link>
+                          </Button>
                         }
                       />
                     ) : (
@@ -590,6 +523,9 @@ export function DashboardDetailView({
         rows={rows}
         columnMapping={columnMapping}
         subscriptionStatus={subscriptionStatus}
+        trialEndsAt={trialEndsAt}
+        cancelAtPeriodEnd={cancelAtPeriodEnd}
+        currentPeriodEnd={currentPeriodEnd}
       />
 
       <div className="space-y-6 pt-2">
@@ -598,12 +534,22 @@ export function DashboardDetailView({
             <Database className="size-8 text-muted-foreground animate-bounce" />
             <div>
               <p className="text-sm font-semibold text-white">This dashboard has no data yet.</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Upload a CSV or select a sample dataset above to populate.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Upload a CSV/Excel file or select a sample dataset above to populate.</p>
             </div>
-            <Button
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-4.5 px-4 rounded-lg mt-1"
-              nativeButton={false}
-              render={<Link href={`/dashboard/${dashboardId}/settings`}><Upload className="size-4 text-white" />Upload CSV</Link>}
+            <DashboardSettingsDrawer
+              dashboardId={dashboardId}
+              dashboardName={dashboard.name}
+              shareEnabled={dashboard.shareEnabled}
+              shareToken={dashboard.shareToken}
+              columns={columns}
+              columnMapping={columnMapping}
+              hasData={Boolean(dataSource)}
+              defaultSection="replace-data"
+              customTrigger={
+                <Button className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-4.5 px-4 rounded-lg mt-1">
+                  <Upload className="size-4 text-white mr-2" />Upload CSV
+                </Button>
+              }
             />
           </div>
         ) : (

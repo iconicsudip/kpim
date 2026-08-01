@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { memo, useMemo, useState, useRef } from "react";
 import { Hash, TrendingUp, BarChart3, PieChart as PieChartIcon, Maximize2, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Modal } from "antd";
 import { ChartRenderer, numberCardPresentation } from "@/components/charts/ChartRenderer";
 import { computeChartData } from "@/lib/charts/compute";
 import { cn } from "@/lib/utils";
-import type { ChartConfig, ChartData, ChartType } from "@/lib/charts/types";
+import type { ChartConfig, ChartType } from "@/lib/charts/types";
 import type { CsvRow, ColumnMapping } from "@/lib/csv/types";
 
 const TYPE_ICONS: { type: ChartType; Icon: typeof Hash }[] = [
@@ -18,28 +18,47 @@ const TYPE_ICONS: { type: ChartType; Icon: typeof Hash }[] = [
   { type: "pie", Icon: PieChartIcon },
 ];
 
-export function DashboardChartCard({
+function DashboardChartCardImpl({
+  id,
   title,
-  data,
+  chartType,
   config,
   rows,
   columnMapping,
   onRemove,
   onResize,
 }: {
+  id: string;
   title: string;
-  data: ChartData;
+  chartType: ChartType;
   config: ChartConfig;
   rows: CsvRow[];
   columnMapping: ColumnMapping;
-  onRemove: () => void;
-  onResize?: (w: number, h: number, isFinal: boolean) => void;
+  onRemove: (id: string) => void;
+  onResize?: (id: string, w: number, h: number, isFinal: boolean) => void;
 }) {
+  // Aggregation only depends on which columns feed the chart, not on
+  // display-only fields like w/h - keying on those individually (instead of
+  // the whole config object, disabled below) means a resize drag doesn't
+  // re-run the O(rows) aggregation on every grid-snap tick.
+  const data = useMemo(
+    () => computeChartData(chartType, config, rows),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chartType, config.dateColumn, config.valueColumn, config.categoryColumn, config.aggregation, config.title, rows],
+  );
+
   // View-only toggle - lets you preview this chart's data as a different
   // mark without changing what's actually stored (chartType on the record
   // is unchanged; re-computed client-side from the same config + rows).
-  const [displayType, setDisplayType] = useState<ChartType>(data.kind === "number_card" ? "number_card" : data.kind);
+  const [displayType, setDisplayType] = useState<ChartType>(chartType);
   const [expanded, setExpanded] = useState(false);
+
+  // All hooks must run before this - keep any early return below them.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+
+  if (!data) return null;
 
   const dateCol = config.dateColumn || columnMapping.dateColumn || undefined;
   const categoryCol = config.categoryColumn || columnMapping.categoryColumn || undefined;
@@ -55,10 +74,6 @@ export function DashboardChartCard({
   const displayData = displayType === data.kind ? data : (computeChartData(displayType, mergedConfig, rows) ?? data);
   const canToggle = Boolean(dateCol) || Boolean(categoryCol);
 
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const [dragHeight, setDragHeight] = useState<number | null>(null);
-
   function startDrag(e: React.PointerEvent<HTMLDivElement>, side: "left" | "right" | "corner") {
     e.preventDefault();
     if (!cardRef.current) return;
@@ -68,8 +83,8 @@ export function DashboardChartCard({
     const startX = e.clientX;
     const startY = e.clientY;
 
-    const startW = config.w || (data.kind === "number_card" ? 1 : 2);
-    const startH = config.h || (data.kind === "number_card" ? 1 : 2);
+    const startW = config.w || (chartType === "number_card" ? 1 : 2);
+    const startH = config.h || (chartType === "number_card" ? 1 : 2);
     let currentW = startW;
     let currentH = startH;
 
@@ -89,7 +104,7 @@ export function DashboardChartCard({
         if ((newW !== currentW || newH !== currentH) && onResize) {
           currentW = newW;
           currentH = newH;
-          onResize(newW, newH, false);
+          onResize(id, newW, newH, false);
         }
       } else {
         const newWidth = side === "right"
@@ -104,7 +119,7 @@ export function DashboardChartCard({
 
         if (newW !== currentW && onResize) {
           currentW = newW;
-          onResize(newW, currentH, false);
+          onResize(id, newW, currentH, false);
         }
       }
     };
@@ -127,7 +142,7 @@ export function DashboardChartCard({
         const finalH = finalHeight > 100 ? Math.max(1, Math.min(4, Math.round(finalHeight / 170))) : 1;
 
         if (onResize) {
-          onResize(finalW, finalH, true);
+          onResize(id, finalW, finalH, true);
         }
       } else {
         const finalWidth = side === "right"
@@ -137,7 +152,7 @@ export function DashboardChartCard({
         const finalW = finalWidth > 180 ? Math.max(1, Math.min(4, Math.round(finalWidth / 260))) : 1;
 
         if (onResize) {
-          onResize(finalW, currentH, true);
+          onResize(id, finalW, currentH, true);
         }
       }
     };
@@ -169,7 +184,7 @@ export function DashboardChartCard({
       <Button variant="ghost" size="icon" className="size-6 text-white hover:text-indigo-400" onClick={() => setExpanded(true)} aria-label="Expand">
         <Maximize2 className="size-3.5" />
       </Button>
-      <Button variant="ghost" size="icon" className="size-6 text-rose-500 hover:bg-rose-500/10" onClick={onRemove} aria-label="Remove chart">
+      <Button variant="ghost" size="icon" className="size-6 text-rose-500 hover:bg-rose-500/10" onClick={() => onRemove(id)} aria-label="Remove chart">
         <X className="size-3.5" />
       </Button>
     </div>
@@ -257,14 +272,29 @@ export function DashboardChartCard({
         )}
       </div>
 
-      <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-          </DialogHeader>
-          <ChartRenderer data={displayData} />
-        </DialogContent>
-      </Dialog>
-    </>
+              <Modal
+          open={expanded}
+          onCancel={() => setExpanded(false)}
+          footer={null}
+          width={768} // max-w-3xl
+          centered
+          className="!w-[95vw] sm:!w-[90vw] md:!w-[768px]"
+          styles={{
+            container: { backgroundColor: "#090a16", border: "1px solid rgba(255,255,255,0.1)", padding: 0 },
+            body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden" }
+          }}
+          title={
+            <div className="flex items-center gap-2 text-white px-6 pt-6 pb-2">
+              <div className="text-lg font-semibold">{title}</div>
+            </div>
+          }
+        >
+          <div className="px-6 pb-6 h-[400px] w-full">
+            <ChartRenderer data={displayData} />
+          </div>
+        </Modal>
+          </>
   );
 }
+
+export const DashboardChartCard = memo(DashboardChartCardImpl);

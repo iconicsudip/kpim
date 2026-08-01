@@ -1,4 +1,4 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table } from "antd";
 import { Badge } from "@/components/ui/badge";
 import type { ColumnDetectionResult, CsvRow } from "@/lib/csv/types";
 
@@ -21,35 +21,34 @@ export function CsvPreviewTable({
   const typeByColumn = new Map(detections.map((d) => [d.column, d.type]));
   const preview = rows.slice(0, 10);
 
+  const antdColumns = columns.map((col) => ({
+    title: (
+      <div className="flex items-center gap-1.5 whitespace-nowrap">
+        {col}
+        <Badge variant="outline" className="text-[10px] font-normal">
+          {TYPE_LABEL[typeByColumn.get(col) ?? "text"]}
+        </Badge>
+      </div>
+    ),
+    dataIndex: col,
+    key: col,
+    render: (text: unknown) => (
+      <span className="whitespace-nowrap text-muted-foreground">
+        {(text as React.ReactNode) || <span className="italic">empty</span>}
+      </span>
+    ),
+  }));
+
+  const dataSource = preview.map((row, i) => ({ ...row, key: i }));
+
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {columns.map((col) => (
-              <TableHead key={col} className="whitespace-nowrap">
-                <div className="flex items-center gap-1.5">
-                  {col}
-                  <Badge variant="outline" className="text-[10px] font-normal">
-                    {TYPE_LABEL[typeByColumn.get(col) ?? "text"]}
-                  </Badge>
-                </div>
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {preview.map((row, i) => (
-            <TableRow key={i}>
-              {columns.map((col) => (
-                <TableCell key={col} className="whitespace-nowrap text-muted-foreground">
-                  {row[col] || <span className="italic">empty</span>}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
+          <Table 
+        columns={antdColumns} 
+        dataSource={dataSource} 
+        pagination={false} 
+        size="small"
+        scroll={{ x: "max-content" }}
+        className="border border-white/10 rounded-md overflow-hidden"
+      />
+      );
 }

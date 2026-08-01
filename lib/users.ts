@@ -1,9 +1,9 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 
-const TRIAL_DAYS = 14;
+const TRIAL_DAYS = 3;
 
 export async function createUser(input: { email: string; name: string; passwordHash: string }) {
   const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
@@ -21,6 +21,15 @@ export async function getUserByEmail(email: string) {
     .where(eq(users.email, email.toLowerCase()))
     .limit(1);
   return user ?? null;
+}
+
+export async function incrementAiUsage(userId: string) {
+  await db
+    .update(users)
+    .set({
+      aiUsageCount: sql`${users.aiUsageCount} + 1`,
+    })
+    .where(eq(users.id, userId));
 }
 
 export async function getUserById(id: string) {

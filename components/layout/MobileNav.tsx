@@ -11,16 +11,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { authClient } from "@/lib/auth/client";
+import { SignOutButton } from "@clerk/nextjs";
 
 export function MobileNav() {
   const router = useRouter();
-
-  async function handleSignOut() {
-    await authClient.signOut();
-    router.push("/");
-    router.refresh();
-  }
 
   return (
     <div className="flex items-center justify-between border-b px-4 py-3 md:hidden">
@@ -28,7 +22,7 @@ export function MobileNav() {
         <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground text-xs">
           K
         </span>
-        KPI Dashboard
+        KPim
       </Link>
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -61,9 +55,12 @@ export function MobileNav() {
             }
           />
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleSignOut}>
-            <LogOut className="size-4" /> Log out
-          </DropdownMenuItem>
+          <SignOutButton>
+            <Button variant="ghost" className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10">
+              <LogOut className="mr-2 size-4" />
+              Sign Out
+            </Button>
+          </SignOutButton>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

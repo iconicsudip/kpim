@@ -12,13 +12,18 @@ import { AppError, toErrorResponse } from "@/lib/errors";
 // the user's own DELETE below is what actually ends it.
 const EFFECTIVELY_INDEFINITE_CYCLES = 1200;
 
-export async function POST() {
+export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) throw new AppError("Please log in.", 401);
+    const body = await req.json().catch(() => ({}));
+    const requestedPlan = body.plan === "starter" ? "starter" : "pro";
 
-    const planId = process.env.RAZORPAY_PLAN_ID;
-    if (!planId) throw new AppError("Billing is not configured yet.", 500);
+    const planId = requestedPlan === "starter"
+      ? (process.env.RAZORPAY_STARTER_PLAN_ID || process.env.RAZORPAY_PLAN_ID)
+      : (process.env.RAZORPAY_PRO_PLAN_ID || process.env.RAZORPAY_PLAN_ID);
+
+    if (!planId) throw new AppError(`Razorpay billing (${requestedPlan} plan) is not configured yet.`, 500);
 
     const razorpay = getRazorpay();
     const subscription = await razorpay.subscriptions.create({

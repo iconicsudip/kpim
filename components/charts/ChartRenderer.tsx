@@ -64,7 +64,7 @@ export function ChartRenderer({ data }: { data: ChartData }) {
     const { caption, captionClass } = numberCardPresentation(data.card.label);
     return (
       <div className="flex h-full min-h-[100px] flex-col justify-center gap-1">
-        <span className="text-3xl font-semibold tracking-tight text-white">
+        <span className="text-3xl font-semibold tracking-tight text-foreground">
           {formatCompactNumber(data.card.value)}
         </span>
         <span className="text-sm text-muted-foreground">{data.card.label}</span>

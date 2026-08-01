@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { dataSources } from "@/lib/db/schema";
 import { getOwnedDashboard } from "@/lib/dashboards";
-import { requireActiveSubscription } from "@/lib/razorpay/subscription";
+import { requireAIAccess } from "@/lib/razorpay/subscription";
+import { incrementAiUsage } from "@/lib/users";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { generateAndStoreSummary } from "@/lib/ai/service";
 import { regenerateSnapshot } from "@/lib/share/snapshot";
@@ -14,7 +15,7 @@ const bodySchema = z.object({ dashboardId: z.string().uuid() });
 
 export async function POST(request: Request) {
   try {
-    const userId = await requireActiveSubscription();
+    const userId = await requireAIAccess();
     const { dashboardId } = bodySchema.parse(await request.json());
 
     const dashboard = await getOwnedDashboard(userId, dashboardId);
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
     const mapping = dataSource.columnMapping as ColumnMapping;
 
     const insight = await generateAndStoreSummary(dashboardId, dashboard.name, rows, mapping);
+    await incrementAiUsage(userId);
     await regenerateSnapshot(dashboardId);
 
     return NextResponse.json({ insight });

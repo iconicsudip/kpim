@@ -19,7 +19,7 @@ export function AuthCard({
           <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground text-sm">
             K
           </span>
-          KPI Dashboard
+          KPim
         </Link>
         <Card>
           <CardHeader>

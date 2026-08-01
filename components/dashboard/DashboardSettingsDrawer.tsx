@@ -11,12 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Drawer } from "antd";
 import { Button } from "@/components/ui/button";
 import { RenameDashboardForm } from "./RenameDashboardForm";
 import { RemapColumnsForm } from "./RemapColumnsForm";
@@ -78,6 +73,8 @@ export function DashboardSettingsDrawer({
   columnMapping,
   hasData,
   trigger = "button",
+  customTrigger,
+  defaultSection,
 }: {
   dashboardId: string;
   dashboardName: string;
@@ -87,42 +84,59 @@ export function DashboardSettingsDrawer({
   columnMapping: ColumnMapping;
   hasData: boolean;
   trigger?: "button" | "sidebar";
+  customTrigger?: React.ReactElement;
+  defaultSection?: Section;
 }) {
   const [open, setOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<Section | null>(null);
+  const [activeSection, setActiveSection] = useState<Section | null>(defaultSection ?? null);
 
   function goBack() {
     setActiveSection(null);
   }
 
+  const triggerElement = customTrigger ? (
+    <div onClick={() => setOpen(true)} className="cursor-pointer flex-shrink-0">
+      {customTrigger}
+    </div>
+  ) : trigger === "sidebar" ? (
+    <button
+      onClick={() => setOpen(true)}
+      className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-sm font-medium text-muted-foreground transition-all duration-150 hover:bg-muted/30 hover:text-foreground cursor-pointer"
+      title="Dashboard Settings"
+    >
+      <Settings className="size-4 shrink-0 text-muted-foreground" />
+      <span className="truncate">Settings</span>
+    </button>
+  ) : (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => setOpen(true)}
+      className="size-8 p-0 hover:bg-indigo-500/10 hover:text-indigo-400 cursor-pointer"
+      title="Dashboard Settings"
+    >
+      <Settings className="size-4" />
+    </Button>
+  );
+
   return (
-    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setActiveSection(null); }}>
-      <DialogTrigger
-        render={
-          trigger === "sidebar" ? (
-            <button
-              className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-sm font-medium text-muted-foreground transition-all duration-150 hover:bg-muted/30 hover:text-foreground cursor-pointer"
-              title="Dashboard Settings"
-            >
-              <Settings className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate">Settings</span>
-            </button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="size-8 p-0 hover:bg-indigo-500/10 hover:text-indigo-400 cursor-pointer"
-              title="Dashboard Settings"
-            >
-              <Settings className="size-4" />
-            </Button>
-          )
-        }
-      />
-      <DialogContent
-        showCloseButton={false}
-        className="top-0 right-0 left-auto bottom-0 h-full max-h-none w-full max-w-sm translate-x-0 translate-y-0 rounded-none bg-[#090a16] border-l border-indigo-500/15 flex flex-col gap-0 p-0 overflow-hidden"
-      >
+    <>
+      {triggerElement}
+              <Drawer
+          open={open}
+          onClose={() => {
+            setOpen(false);
+            setActiveSection(defaultSection ?? null);
+          }}
+          closeIcon={null}
+          placement="right"
+          size={activeSection === "replace-data" ? "large" : "default"}
+          styles={{
+            body: { padding: 0, display: "flex", flexDirection: "column" },
+            mask: { backdropFilter: "blur(4px)" },
+            wrapper: { borderLeft: "1px solid rgba(99, 102, 241, 0.15)" }
+          }}
+        >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border/15 px-5 py-4 shrink-0">
           {activeSection ? (
@@ -135,10 +149,10 @@ export function DashboardSettingsDrawer({
               Back
             </button>
           ) : (
-            <DialogTitle className="text-white flex items-center gap-2 text-base font-bold">
+            <div className="text-white flex items-center gap-2 text-base font-bold">
               <Settings className="size-4 text-indigo-400" />
               Dashboard Settings
-            </DialogTitle>
+            </div>
           )}
           <button
             type="button"
@@ -261,7 +275,7 @@ export function DashboardSettingsDrawer({
             </div>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </Drawer>
+        </>
   );
 }

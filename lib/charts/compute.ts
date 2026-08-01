@@ -2,6 +2,21 @@ import type { CsvRow } from "@/lib/csv/types";
 import { aggregateNumberCard, aggregateTimeSeries, aggregateTopCategories } from "./aggregate";
 import type { ChartConfig, ChartData, ChartType } from "./types";
 
+/** Cheap presence check for the columns a chart needs - lets callers decide whether to render a card without paying for the O(rows) aggregation in computeChartData. */
+export function isChartConfigured(chartType: ChartType, config: ChartConfig): boolean {
+  switch (chartType) {
+    case "line":
+      return Boolean(config.dateColumn && config.valueColumn);
+    case "bar":
+    case "pie":
+      return Boolean(config.categoryColumn && config.valueColumn);
+    case "number_card":
+      return Boolean(config.valueColumn);
+    default:
+      return false;
+  }
+}
+
 /** Single place that turns a chart's stored config + the raw rows into renderable, aggregated data. Used by both the dashboard builder and the share-link snapshot. */
 export function computeChartData(chartType: ChartType, config: ChartConfig, rows: CsvRow[]): ChartData | null {
   switch (chartType) {

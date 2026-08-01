@@ -58,18 +58,24 @@ CREATE TABLE "password_reset_tokens" (
 --> statement-breakpoint
 CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"clerk_id" text,
 	"email" text NOT NULL,
-	"password_hash" text NOT NULL,
+	"password_hash" text,
 	"name" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"razorpay_customer_id" text,
 	"razorpay_subscription_id" text,
+	"paypal_customer_id" text,
+	"paypal_subscription_id" text,
 	"subscription_status" "subscription_status" DEFAULT 'trialing' NOT NULL,
 	"trial_ends_at" timestamp with time zone NOT NULL,
 	"current_period_end" timestamp with time zone,
 	"cancel_at_period_end" boolean DEFAULT false NOT NULL,
+	"ai_usage_count" integer DEFAULT 0 NOT NULL,
+	CONSTRAINT "users_clerk_id_unique" UNIQUE("clerk_id"),
 	CONSTRAINT "users_email_unique" UNIQUE("email"),
-	CONSTRAINT "users_razorpay_customer_id_unique" UNIQUE("razorpay_customer_id")
+	CONSTRAINT "users_razorpay_customer_id_unique" UNIQUE("razorpay_customer_id"),
+	CONSTRAINT "users_paypal_customer_id_unique" UNIQUE("paypal_customer_id")
 );
 --> statement-breakpoint
 ALTER TABLE "ai_summaries" ADD CONSTRAINT "ai_summaries_dashboard_id_dashboards_id_fk" FOREIGN KEY ("dashboard_id") REFERENCES "public"."dashboards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

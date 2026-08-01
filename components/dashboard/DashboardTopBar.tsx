@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Database, Share2, Upload, Shield } from "lucide-react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Modal } from "antd";
 import { ShareDialog } from "./ShareDialog";
 import { CsvUploadWizard } from "./CsvUploadWizard";
 import { ChartBuilderPanel } from "./ChartBuilderPanel";
-import { AiChatDrawer } from "./AiChatDrawer";
 import { DashboardSettingsDrawer } from "./DashboardSettingsDrawer";
+import { BillingModal } from "@/components/billing/BillingModal";
 import type { CsvRow, ColumnMapping } from "@/lib/csv/types";
 
 const PLAN_BADGE: Record<
@@ -23,26 +23,6 @@ const PLAN_BADGE: Record<
   canceled: { label: "UPGRADE", className: "border-border text-muted-foreground bg-muted/30 shadow-none" },
 };
 
-function buildSuggestedQuestions(columns: string[]): string[] {
-  const questions: string[] = [];
-  const dateCol = columns.find(c => c.toLowerCase().includes("date") || c.toLowerCase().includes("time"));
-  const metricCol = columns.find(c => c.toLowerCase().includes("mrr") || c.toLowerCase().includes("revenue") || c.toLowerCase().includes("spend") || c.toLowerCase().includes("amount") || c.toLowerCase().includes("value"));
-  const catCol = columns.find(c => c.toLowerCase().includes("tier") || c.toLowerCase().includes("plan") || c.toLowerCase().includes("category") || c.toLowerCase().includes("region"));
-
-  if (metricCol) questions.push(`What is driving the total ${metricCol}?`);
-  if (catCol && metricCol) {
-    questions.push(`Which ${catCol} has the highest ${metricCol}?`);
-  }
-  if (dateCol && metricCol) {
-    questions.push(`How has ${metricCol} trended over time?`);
-  }
-  if (questions.length === 0) {
-    if (columns[0]) questions.push(`Summarize the ${columns[0]} metrics.`);
-    questions.push("Summarize key trends in this data.");
-  }
-  return questions.slice(0, 3);
-}
-
 export function DashboardTopBar({
   dashboardId,
   dashboardName,
@@ -51,6 +31,9 @@ export function DashboardTopBar({
   shareEnabled,
   shareToken,
   subscriptionStatus,
+  trialEndsAt,
+  cancelAtPeriodEnd,
+  currentPeriodEnd,
   columns,
   rows,
   columnMapping,
@@ -62,11 +45,16 @@ export function DashboardTopBar({
   shareEnabled: boolean;
   shareToken: string | null;
   subscriptionStatus: "trialing" | "active" | "past_due" | "canceled";
+  trialEndsAt: Date | null;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: Date | null;
   columns?: string[];
   rows?: CsvRow[];
   columnMapping?: ColumnMapping;
 }) {
   const router = useRouter();
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const planBadge = PLAN_BADGE[subscriptionStatus];
   return (
     <div className="sticky top-[-20px] z-20 bg-[#060713]/95 border-b border-indigo-500/15 backdrop-blur-md -mx-3 md:-mx-4 px-3 md:px-4 -mt-3 md:-mt-4 pt-3 md:pt-4 pb-4 shadow-sm shadow-indigo-950/20 flex flex-wrap items-center justify-between gap-4">
@@ -96,73 +84,116 @@ export function DashboardTopBar({
           <>
             {/* Add Chart Button */}
             <ChartBuilderPanel dashboardId={dashboardId} columns={columns ?? []} rows={rows ?? []} onCreated={() => router.refresh()} />
-
-            {/* Chat AI Button */}
-            <AiChatDrawer dashboardId={dashboardId} suggestedQuestions={buildSuggestedQuestions(columns ?? [])} />
           </>
         )}
 
         {/* Upload CSV Modal */}
-        <Dialog>
-          <DialogTrigger
-            render={
-              <Button variant="outline" size="sm" className="gap-1.5 border-border/50 bg-card hover:bg-muted text-xs">
-                <Upload className="size-3.5" />
-                Upload CSV
-              </Button>
-            }
-          />
-          <DialogContent className="bg-card border-border max-w-xl sm:max-w-xl">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-white">
+        <Button 
+          variant="outline" 
+          size="sm" 
+          className="gap-1.5 border-border/50 bg-card hover:bg-muted text-xs"
+          onClick={() => setIsUploadOpen(true)}
+        >
+          <Upload className="size-3.5" />
+          Upload CSV
+        </Button>
+                  <Modal
+            open={isUploadOpen}
+            onCancel={() => setIsUploadOpen(false)}
+            footer={null}
+            width={1024}
+            centered
+            className="!w-[95vw] sm:!w-[90vw] md:!w-[80vw]"
+            styles={{
+              container: { backgroundColor: "#090a16", border: "1px solid rgba(255,255,255,0.1)", padding: 0 },
+              body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden" }
+            }}
+            title={
+              <div className="flex items-center gap-2 text-white px-6 pt-6 pb-2">
                 <Upload className="size-4.5 text-indigo-400" />
-                Upload CSV Dataset
-              </DialogTitle>
-              <DialogDescription className="text-muted-foreground text-xs">
-                Upload a spreadsheet (.csv) to build or refresh your dashboard.
-              </DialogDescription>
-            </DialogHeader>
-            <CsvUploadWizard existingDashboardId={dashboardId} />
-          </DialogContent>
-        </Dialog>
-
+                <div>
+                  <div className="text-lg font-semibold">Upload CSV Dataset</div>
+                  <div className="text-muted-foreground text-xs font-normal mt-1">Upload a spreadsheet (.csv or .xlsx) to build or refresh your dashboard.</div>
+                </div>
+              </div>
+            }
+          >
+            <div className="px-6 pb-6">
+              <CsvUploadWizard existingDashboardId={dashboardId} />
+            </div>
+          </Modal>
+        
         {/* Share Dialog */}
         {hasData && (
-          <Dialog>
-            <DialogTrigger
-              render={
-                <Button variant="outline" size="sm" className="gap-1.5 border-border/50 bg-card hover:bg-muted text-xs">
-                  <Share2 className="size-3.5" />
-                  Share
-                </Button>
-              }
-            />
-            <DialogContent className="bg-card border-border">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-white">
-                  <Share2 className="size-4.5 text-indigo-400" />
-                  Share this dashboard
-                </DialogTitle>
-                <DialogDescription className="text-muted-foreground text-xs">
-                  Anyone with the link can view a read-only snapshot - no login required.
-                </DialogDescription>
-              </DialogHeader>
-              <ShareDialog dashboardId={dashboardId} shareEnabled={shareEnabled} shareToken={shareToken} />
-            </DialogContent>
-          </Dialog>
+          <>
+            {subscriptionStatus === "trialing" ? (
+              <BillingModal
+                status={subscriptionStatus as any}
+                trialEndsAt={trialEndsAt}
+                cancelAtPeriodEnd={cancelAtPeriodEnd}
+                currentPeriodEnd={currentPeriodEnd}
+                trigger={
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="gap-1.5 border-border/50 bg-card hover:bg-muted text-xs"
+                  >
+                    <Share2 className="size-3.5" />
+                    Share
+                  </Button>
+                }
+              />
+            ) : (
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="gap-1.5 border-border/50 bg-card hover:bg-muted text-xs"
+                onClick={() => setIsShareOpen(true)}
+              >
+                <Share2 className="size-3.5" />
+                Share
+              </Button>
+            )}
+                          <Modal
+                open={isShareOpen}
+                onCancel={() => setIsShareOpen(false)}
+                footer={null}
+                centered
+                className="!w-[95vw] sm:!w-[512px]"
+                styles={{
+                  container: { backgroundColor: "#090a16", border: "1px solid rgba(255,255,255,0.1)", padding: 0 },
+                  body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden" }
+                }}
+                title={
+                  <div className="flex items-center gap-2 text-white px-6 pt-6 pb-2">
+                    <Share2 className="size-4.5 text-indigo-400" />
+                    <div>
+                      <div className="text-lg font-semibold">Share this dashboard</div>
+                      <div className="text-muted-foreground text-xs font-normal mt-1">Anyone with the link can view a read-only snapshot - no login required.</div>
+                    </div>
+                  </div>
+                }
+              >
+                <div className="px-6 pb-6">
+                  <ShareDialog dashboardId={dashboardId} shareEnabled={shareEnabled} shareToken={shareToken} />
+                </div>
+              </Modal>
+                      </>
         )}
 
-        {/* Plan badge - reflects the account's real subscription status */}
-        <Button
-          variant="outline"
-          size="sm"
-          className={`gap-1.5 font-bold hover:brightness-125 text-xs shadow-sm ${planBadge.className}`}
-          nativeButton={false}
-          render={
-            <Link href="/billing">
+        {/* Plan badge - opens billing modal without leaving page */}
+        <BillingModal
+          status={subscriptionStatus}
+          trialEndsAt={trialEndsAt}
+          cancelAtPeriodEnd={cancelAtPeriodEnd}
+          currentPeriodEnd={currentPeriodEnd}
+          trigger={
+            <button
+              className={`flex items-center gap-1.5 h-8 px-3 rounded-md font-bold hover:brightness-125 transition-all text-xs shadow-sm border cursor-pointer ${planBadge.className}`}
+            >
               <Shield className="size-3.5" />
               {planBadge.label}
-            </Link>
+            </button>
           }
         />
 
