@@ -19,7 +19,7 @@ const FAQS = [
   },
   {
     question: "What happens when my free trial ends?",
-    answer: "After 3 days, you can choose to upgrade to PRO to keep your live dashboards and AI insights active. If you choose not to upgrade, your dashboards will be paused, but no data is lost.",
+    answer: "After 1 day, you can choose to upgrade to PRO to keep your live dashboards and AI insights active. If you choose not to upgrade, your dashboards will be paused, but no data is lost.",
   }
 ];
 

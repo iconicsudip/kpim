@@ -33,9 +33,9 @@ export async function getCurrentUser() {
     return updatedUser;
   }
 
-  // Set default trial ending 3 days from now
+  // Set default trial ending 1 day from now
   const trialEndsAt = new Date();
-  trialEndsAt.setDate(trialEndsAt.getDate() + 3);
+  trialEndsAt.setDate(trialEndsAt.getDate() + 1);
 
   // Create new user in our DB
   const [newUser] = await db

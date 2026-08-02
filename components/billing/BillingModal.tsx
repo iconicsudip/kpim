@@ -150,7 +150,7 @@ export function BillingModal({
                   : status === "past_due"
                   ? "Payment Issue"
                   : left !== null
-                  ? `3-Day Free Trial (${left} day${left !== 1 ? "s" : ""} remaining)`
+                  ? `1-Day Free Trial (${left} day${left !== 1 ? "s" : ""} remaining)`
                   : "Free Trial"}
               </p>
             </div>
@@ -160,7 +160,7 @@ export function BillingModal({
                   Trial Progress
                 </p>
                 <p className="mt-0.5 text-sm font-semibold text-white">
-                  {left !== null ? `${3 - left} / 3 days` : "—"}
+                  {left !== null ? `${1 - left} / 1 day` : "—"}
                 </p>
               </div>
             )}
